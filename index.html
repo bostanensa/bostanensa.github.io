@@ -147,7 +147,7 @@ label{display:block;font-size:14px;color:var(--mute);font-weight:500}label>input
 .bub{max-width:86%;padding:8px 12px;border-radius:14px;margin:4px 0;white-space:pre-wrap;font-size:15px;overflow-wrap:anywhere}
 .bub.in{background:var(--card);align-self:flex-start}.bub.out{background:light-dark(#dff3e6,#173826);align-self:flex-end}
 .bub small{display:block;color:var(--mute);font-size:11px;margin-top:2px}
-#mBadge{display:none!important}
+
 </style>
 </head>
 <body class="boot">
@@ -183,11 +183,6 @@ label{display:block;font-size:14px;color:var(--mute);font-weight:500}label>input
   <div id="cList"></div>
 </div></section>
 
-<section id="v-messages" hidden><div class="wrap narrow" style="max-width:700px">
-  <h1 style="margin-bottom:16px" data-i="msgsTitle"></h1>
-  <div id="mList"></div>
-  <details style="margin-top:18px"><summary id="mSentT"></summary><div id="mSent"></div></details>
-</div></section>
 
 <section id="v-setup" hidden><div class="wrap">
   <h1 style="margin-bottom:16px" data-i="tab_setup"></h1>
@@ -205,7 +200,6 @@ label{display:block;font-size:14px;color:var(--mute);font-weight:500}label>input
       <div id="eqList"></div>
       <div class="row" style="margin-top:8px"><button class="btn sm" id="eqAdd" data-i="eqAdd"></button><button class="btn pri" id="eqSave" data-i="save"></button></div>
       <h3 style="margin:16px 0 4px;font-size:15px" data-i="eqLast"></h3><div id="eqRep"></div></div>
-    <div id="sampleBox"></div>
   </div>
   <div class="box"><h2 data-i="waMsgs"></h2><p class="muted" style="margin:-6px 0 10px;font-size:14px" data-i="waLang"></p><div class="vars" id="vars"></div>
     <label><span data-i="k_onway"></span><textarea id="t-onway" rows="4" dir="rtl" lang="ar"></textarea></label>
@@ -341,20 +335,9 @@ const mapUrl=v=>String(v.map||'').startsWith('https://')?v.map:(v.nationalAddres
 const fill=(k,v,eta)=>{const p=S.P[v.id]||{};return(S.tpl[k]||DEF_T[k]).replace(/\{(العميل|المدة|الخدمة|المبلغ|الوقت|الفريق)\}/g,(m,x)=>({'العميل':v.customer||'','المدة':eta||30,'الخدمة':SV_AR[v.service]||'','المبلغ':SAR(p.price),'الوقت':fmtT(v.time),'الفريق':staffName(v.staffId)})[x])};
 const okId=id=>/^[\w-]+$/.test(String(id));
 /* note translation: done once per note text, stored on the visit for every reader */
-let sampler=null;const TRF=['notes','siteNotes','crewNote'],trBusy=new Set(),trWait=new Set();
+const trWait=new Set();
 const tx=(v,f)=>{const o=v[f]||'',r=v.tr&&v.tr[f];return r&&r.src===o&&r[lang]?r[lang]:o};
 const txH=(v,f)=>{const o=v[f]||'',x=tx(v,f);if(!o)return'';if(trWait.has(v.id+'|'+f+'|'+o))return esc(o)+` <small class="muted">${esc(t('translating'))}</small>`;return x===o?esc(o):esc(x)+`<details class="orig"><summary>${esc(t('orig'))}</summary><p>${esc(o)}</p></details>`};
-async function ensureTr(v){
-  if(!sampler||!v)return;const fs=TRF.filter(f=>v[f]&&!(v.tr&&v.tr[f]&&v.tr[f].src===v[f])&&!trBusy.has(v.id+'|'+f+'|'+v[f]));if(!fs.length)return;
-  const keys=fs.map(f=>v.id+'|'+f+'|'+v[f]);keys.forEach(k=>{trBusy.add(k);trWait.add(k)});render();
-  try{const texts=fs.map(f=>String(v[f]).slice(0,1500));
-    const out=await sampler.json('You translate short work notes for a Saudi gardening company (Bastaneen). Translate each note into three languages: "ar" = simple Saudi Arabic, "en" = plain English, "ur" = simple Urdu written in Urdu script. Keep names, addresses, codes and numbers exactly as written. If the note is already in one of these languages, keep it unchanged for that language. Reply with only a JSON array holding one {"ar":"…","en":"…","ur":"…"} object per note, in the same order.\n\nNotes (JSON array):\n'+JSON.stringify(texts),{modelTier:'quick',cache:{gcTime:86400000}});
-    const cur=S.visits.find(x=>x.id===v.id);if(!Array.isArray(out)||!cur)return;const tr={};
-    fs.forEach((f,i)=>{const o=out[i];if(o&&typeof o==='object'&&cur[f]===v[f])tr[f]={src:v[f],ar:String(o.ar||v[f]),en:String(o.en||v[f]),ur:String(o.ur||v[f])}});
-    if(Object.keys(tr).length)await put('visits',v.id,{tr},true)}
-  catch(e){if(e&&['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'].includes(e.code))sampler=null}
-  finally{keys.forEach(k=>trWait.delete(k));render();if(editing&&editing.id===v.id&&!$('#ov').hidden&&$('#vf').hidden){editing=S.visits.find(x=>x.id===v.id)||editing;refreshView()}}
-}
 const pill=s=>{const k=STC[s]?s:'scheduled';return `<span class="pill ${STC[k]}">${esc(t('st_'+k))}</span>`};
 function toast(t,undo){$('#toastT').textContent=t;$('#toastU').hidden=!undo;$('#toast').hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>{$('#toast').hidden=true;lastAct=null},undo?6000:2400)}
 function setSync(k){$('#sync').className='sync '+({on:'on',bad:'bad'}[k]||'');$('#sync').title=t('s_'+k);setSync.k=k}
@@ -413,17 +396,6 @@ function renderVisits(){
 }
 
 /* ---------- office: messages ---------- */
-function renderMsgs(){
-  const pend=S.msgs.filter(m=>m.status==='pending'&&S.visits.some(v=>v.id===m.visitId)).sort((a,b)=>a.at-b.at),b=$('#mBadge');b.hidden=!pend.length;b.textContent=pend.length;
-  if(view()!=='messages')return;
-  $('#mList').innerHTML=pend.length?pend.map(m=>{const v=S.visits.find(x=>x.id===m.visitId),ph=normPhone((S.P[v.id]||{}).phone),txt=fill(m.kind,v,m.eta);
-    return `<div class="msg"><div class="mh"><b>${esc(v.customer)}</b><span class="row"><small class="muted">${esc(fmtAt(m.at))}</small><span class="pill ${m.kind==='onway'?'st-way':m.kind==='arrived'?'st-arr':'st-done'}">${esc(kind(m.kind))}</span></span></div><p>${esc(txt)}</p>
-    <div class="row"><a class="btn pri" href="${esc('https://wa.me/'+ph+'?text='+encodeURIComponent(txt))}" target="_blank" rel="noopener" data-sent="${esc(m.id)}">${esc(t('sendWa'))}</a><button class="lnk" data-skip="${esc(m.id)}">${esc(t('ignore'))}</button></div></div>`}).join(''):`<div class="empty">${esc(t('noPending'))}</div>`;
-  const td=today(),sent=S.msgs.filter(m=>m.status!=='pending'&&m.sentAt&&ymd(new Date(m.sentAt))===td).sort((a,b)=>b.sentAt-a.sentAt);
-  $('#mSentT').textContent=t('sentToday')+' ('+sent.length+')';
-  $('#mSent').innerHTML=sent.map(m=>{const v=S.visits.find(x=>x.id===m.visitId)||{};return `<div class="sent"><span>${esc(v.customer||'')} · ${esc(kind(m.kind))}</span><small class="muted">${m.status==='sent'?'':esc(t('skipped'))+' · '}${esc(fmtAt(m.sentAt))}</small></div>`}).join('');
-}
-
 /* ---------- office: setup ---------- */
 function renderSetup(){
   renderTeams();
@@ -431,7 +403,6 @@ function renderSetup(){
   $('#tLinks').innerHTML=S.staff.map(s=>{const l=(LINKS||[]).find(x=>x.id===s.id);return `<div class="srow"><b>${esc(s.name)}</b>${l?`<button class="btn sm" data-copy="${esc(l.token)}">${esc(t('copyLink'))}</button>`:'<span class="muted">…</span>'}</div>`}).join('');
   if(!setDirty){for(const k in DEF_T){const e=$('#t-'+k);if(document.activeElement!==e)e.value=S.tpl[k]||DEF_T[k]}}
   if(!bkDirty){const L=S.booking.payLinks||{};for(const k of ['s','l','i']){const el=$('#pay'+k.toUpperCase());if(document.activeElement!==el)el.value=L[k]||''}$('#holdH').value=String(S.booking.holdHours||2)}
-  $('#sampleBox').innerHTML=S.visits.some(v=>v.sample)||S.staff.some(s=>s.sample)?`<div class="box"><h2>${esc(t('sampleT'))}</h2><button class="btn danger" id="clrS">${esc(t('sampleDel'))}</button></div>`:'';
 }
 
 /* ---------- office: calendar ---------- */
@@ -647,7 +618,6 @@ function renderTeam(){
   const cur=L.find(v=>v.id===focus)||open.find(v=>v.status==='onway'||v.status==='arrived')||open[0];
   const keep={},ae=document.activeElement,fa=ae&&ae.dataset&&ae.dataset.note;$$('[data-note]').forEach(t=>keep[t.dataset.note]=t.value);const openNote=!!$('#jobs details.nb[open]');
   const rows=(A,lbl)=>A.length?`<div class="later"><h3>${esc(lbl)}</h3>${A.map(v=>`<button class="up" data-focus="${esc(v.id)}"><span class="t">${esc(fmtT(v.time))}</span><span><b>${esc(v.customer)}</b><br><small>${esc(v.district||'')}</small></span>${pill(v.status)}</button>`).join('')}</div>`:'';
-  if(cur)setTimeout(()=>ensureTr(cur),0);
   $('#jobs').innerHTML=!L.length?`<div class="empty" style="margin-top:16px">${esc(t('noVisitsDay',{d:t(dOff?'dTomorrow':'dToday')}))}</div>`:(cur?job(cur):`<div class="empty" style="margin-top:16px">${esc(t('allDone',{d:t(dOff?'dTomorrow':'dToday')}))}</div>`)+rows(open.filter(v=>v!==cur),t('next'))+rows(done.filter(v=>v!==cur),t('doneH'));
   for(const id in keep){const t=document.querySelector(`[data-note="${CSS.escape(id)}"]`);if(t)t.value=keep[id]}
   if(openNote){const d=$('#jobs details.nb');if(d)d.open=true}
@@ -667,7 +637,6 @@ function openV(id){
   if(!editing){$('#shT').textContent=t('newVisit');editForm();return}
   refreshView();const v=editing;
   if(v.crewNote&&!v.noteSeen)put('visits',v.id,{noteSeen:true},true);
-  ensureTr(v);
 }
 function refreshView(){
   const v=editing,p=S.P[v.id]||{},ids=(v.notePhotos||[]).filter(okId),mu=mapUrl(v),loc=[v.nationalAddress,v.district].filter(Boolean).join(' · ');
@@ -699,7 +668,7 @@ vf.addEventListener('submit',e=>{e.preventDefault();
   if((b.status==='new'&&b.date&&b.time)||(b.status==='awaiting_payment'&&paidNow))b.status=paidNow?'scheduled':'awaiting_payment';
   if(b.staffId&&b.date&&b.time&&b.status!=='cancelled'&&S.visits.some(x=>x.id!==(editing&&editing.id)&&x.staffId===b.staffId&&x.date===b.date&&x.time&&Math.abs(toM(x.time)-toM(b.time))<slotCfg().every&&x.status!=='cancelled')){toast(t('clash'));return}
   const pv={phone:normPhone(vf.phone.value),price:num(vf.price.value),paid:paidNow};if(paidNow&&!(editing&&(S.P[editing.id]||{}).paid))pv.paidAt=Date.now();
-  let vid;if(editing){vid=editing.id;put('visits',vid,{...b,sample:false},true).then(()=>ensureTr({...(S.visits.find(x=>x.id===vid)||{}),...b,id:vid}));put('private',vid,pv)}else{vid=newId('visits');put('visits',vid,{...b,source:'manual',log:[],crewNote:'',created:Date.now()}).then(()=>ensureTr({...b,id:vid}));put('private',vid,pv)}
+  let vid;if(editing){vid=editing.id;put('visits',vid,b,true);put('private',vid,pv)}else{vid=newId('visits');put('visits',vid,{...b,source:'manual',log:[],crewNote:'',created:Date.now()});put('private',vid,pv)}
   toast(t('t_saved'));closeV()});
 $('#shX').onclick=closeV;$('#vfX').onclick=()=>editing?openV(editing.id):closeV();
 $('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeV()});
@@ -714,7 +683,7 @@ async function scheduleRecurring(){
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
-  const el=e.target.closest('[data-open],[data-new],[data-go],[data-sdel],[data-eta],[data-act],[data-focus],[data-sent],[data-skip],[data-sendnote],[data-save],#toEdit,#clrS,[data-copy],#resetT,#toastU,#chMe,#fChips .chip,#dChips .chip,#lang button,[data-cust],[data-bookfor],[data-wk],#saveBk,[data-hide],#slotEdit,#slotSave,#slotX,[data-eq],[data-eqi],[data-eqdel],#eqAdd,#eqSave');if(!el)return;
+  const el=e.target.closest('[data-open],[data-new],[data-go],[data-eta],[data-act],[data-focus],[data-sendnote],[data-save],#toEdit,[data-copy],#resetT,#toastU,#chMe,#fChips .chip,#dChips .chip,#lang button,[data-cust],[data-bookfor],[data-wk],#saveBk,[data-hide],#slotEdit,#slotSave,#slotX,[data-eq],[data-eqi],[data-eqdel],#eqAdd,#eqSave');if(!el)return;
   const d=el.dataset;
   if(d.open){custOpen=null;openV(d.open)}
   else if(d.cust)openCust(d.cust);
@@ -736,11 +705,8 @@ document.addEventListener('click',e=>{
   else if(d.eta){eta[d.id]=+d.eta;renderTeam()}
   else if(d.act){const v=S.visits.find(x=>x.id===d.id);if(v)doAct(v,d.act)}
   else if(d.focus){focus=d.focus;renderTeam();scrollTo({top:0})}
-  else if(d.sent)put('messages',d.sent,{status:'sent',sentAt:Date.now()},true);
-  else if(d.skip)put('messages',d.skip,{status:'skipped',sentAt:Date.now()},true);
-  else if(d.sendnote){const ta=document.querySelector(`[data-note="${CSS.escape(d.sendnote)}"]`);const nv=ta.value.trim(),v0=S.visits.find(x=>x.id===d.sendnote);put('visits',d.sendnote,{crewNote:nv,noteSeen:false},true).then(()=>ensureTr(v0&&{...v0,crewNote:nv}));toast(t('t_noteSent'))}
+  else if(d.sendnote){const ta=document.querySelector(`[data-note="${CSS.escape(d.sendnote)}"]`);const nv=ta.value.trim(),v0=S.visits.find(x=>x.id===d.sendnote);put('visits',d.sendnote,{crewNote:nv,noteSeen:false},true);toast(t('t_noteSent'))}
   else if('save' in d)saveSetup();
-  else if(el.id==='clrS'){if(!el.dataset.armed){el.dataset.armed='1';el.textContent=t('confirmDel');return}S.visits.filter(v=>v.sample).forEach(v=>{del('visits',v.id);del('private',v.id);S.msgs.filter(m=>m.visitId===v.id).forEach(m=>del('messages',m.id))});S.staff.filter(s=>s.sample).forEach(s=>del('staff',s.id));toast(t('t_sampleDel'))}
   else if(d.copy){const u=linkOf(d.copy);navigator.clipboard.writeText(u).then(()=>toast(t('t_copied')),()=>{prompt(t('t_copyMan'),u)})}
   else if(el.id==='resetT'){for(const k in DEF_T)$('#t-'+k).value=DEF_T[k];setDirty=true;toast(t('t_pressSave'))}
   else if(el.id==='chMe'){pickMe=true;renderTeam()}
@@ -790,13 +756,13 @@ $('#imp').addEventListener('change',async e=>{const file=e.target.files[0];e.tar
 function applyLang(){const h=document.documentElement;h.lang=lang;h.dir=lang==='en'?'ltr':'rtl';
   $$('[data-i]').forEach(e=>e.textContent=t(e.dataset.i));$$('[data-ph]').forEach(e=>e.placeholder=t(e.dataset.ph));$$('[data-al]').forEach(e=>e.setAttribute('aria-label',t(e.dataset.al)));
   $$('#lang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===lang));if(setSync.k)setSync(setSync.k);render();if(!$('#ov').hidden){if(editing&&$('#vf').hidden)refreshView();else if(!editing)$('#shT').textContent=t('newVisit')}}
-function view(){const h=location.hash.slice(1);if(!admin||h==='team')return'team';return['today','cal','visits','customers','messages','setup'].includes(h)?h:'today'}
+function view(){const h=location.hash.slice(1);if(!admin||h==='team')return'team';return['today','cal','visits','customers','setup'].includes(h)?h:'today'}
 function render(){if(!ready)return;const v=view();document.body.classList.remove('boot');$('#tabs').hidden=!admin||v==='team';
-  $('#login').hidden=true;for(const k of ['today','cal','visits','customers','messages','setup','team'])$('#v-'+k).hidden=k!==v;$$('#tabs a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.v===v));
+  $('#login').hidden=true;for(const k of ['today','cal','visits','customers','setup','team'])$('#v-'+k).hidden=k!==v;$$('#tabs a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.v===v));
   if(editing&&!$('#ov').hidden&&$('#vf').hidden){const ev=S.visits.find(x=>x.id===editing.id);if(ev&&ev!==editing){editing=ev;refreshView()}}
-  renderMsgs();({today:renderToday,cal:renderCal,visits:renderVisits,customers:renderCust,messages:()=>{},setup:renderSetup,team:renderTeam})[v]();if(v==='team')renderEquipTeam();if(v==='setup')renderEquipAdmin()}
+  ({today:renderToday,cal:renderCal,visits:renderVisits,customers:renderCust,setup:renderSetup,team:renderTeam})[v]();if(v==='team')renderEquipTeam();if(v==='setup')renderEquipAdmin()}
 applyLang();setSync('wait');
-function showLogin(expired){document.body.classList.remove('boot');$('#tabs').hidden=true;for(const k of ['today','cal','visits','customers','messages','setup','team'])$('#v-'+k).hidden=true;
+function showLogin(expired){document.body.classList.remove('boot');$('#tabs').hidden=true;for(const k of ['today','cal','visits','customers','setup','team'])$('#v-'+k).hidden=true;
   $('#login').hidden=false;$('#loginMsg').textContent=t(expired?'login_exp':'login_b');setSync('off')}
 (async()=>{
   if(!TOKEN){showLogin(false);return}
