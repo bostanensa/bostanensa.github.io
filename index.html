@@ -230,7 +230,7 @@ const num=v=>Number(digits(v).replace(/[^\d.]/g,''))||0,SAR=n=>Number(n||0).toLo
 const API='https://cqocdsamfeskyhuvzntz.supabase.co/functions/v1/api';
 let TOKEN='',teamMode=false,LINKS=null;
 {const u=new URL(location.href),tk=u.searchParams.get('s')||u.searchParams.get('t');
- if(tk){try{localStorage.setItem('bst-token',tk)}catch(e){}u.searchParams.delete('s');u.searchParams.delete('t');history.replaceState(null,'',u.pathname+u.search+u.hash)}
+ if(tk){try{localStorage.setItem('bst-token',tk)}catch(e){}}
  try{TOKEN=tk||localStorage.getItem('bst-token')||''}catch(e){TOKEN=tk||''}}
 async function call(op,args){const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+TOKEN},body:JSON.stringify({op,...(args||{})})});
   if(r.status===401){const e=new Error('unauthorized');e.code='unauthorized';throw e}if(!r.ok)throw new Error('http '+r.status);return r.json()}
