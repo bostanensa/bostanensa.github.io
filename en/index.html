@@ -97,7 +97,7 @@ svg.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .msg{position:absolute;max-width:262px;background:var(--white);border-radius:16px;padding:10px 14px 8px;font-size:14px;line-height:1.55;box-shadow:0 12px 30px -10px rgba(14,77,44,.35),0 0 0 1px rgba(14,77,44,.06)}
 .msg b{display:flex;align-items:center;gap:6px;font-weight:600;color:var(--pine);font-size:13px;margin-bottom:2px}
 .msg b::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--leaf)}
-.msg time{display:block;text-align:left;color:#7d8f83;font-size:12px;margin-top:2px}
+.msg time{display:block;text-align:end;color:#7d8f83;font-size:12px;margin-top:2px}
 .msg-1{top:9%;inset-inline-start:-14px;border-start-start-radius:4px}
 .msg-2{bottom:20%;inset-inline-end:-10px;border-start-end-radius:4px}
 @media (prefers-reduced-motion:no-preference){
@@ -152,6 +152,29 @@ svg.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .steps h3{font-size:23px;margin-bottom:4px}
 .steps p{color:var(--mute)}
 
+/* how to book: steps beside a chat in English */
+.how-grid{display:grid;gap:44px;align-items:start}
+.how .steps li:last-child{padding-bottom:8px}
+.switch{margin-top:22px;padding:14px 18px;border-radius:16px;background:var(--sprout);color:var(--pine);font-weight:600;font-size:16px}
+.phone{margin:0 auto;width:100%;max-width:370px}
+.screen{border-radius:34px;overflow:hidden;background:#EEF3E6;border:10px solid var(--pine);box-shadow:0 30px 60px -30px rgba(14,77,44,.55)}
+.chat-top{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--pine);color:var(--white);line-height:1.25}
+.chat-top b{display:block;font-weight:600;font-size:15px}
+.chat-top small{font-size:12px;color:#cfe4d2}
+.ava{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--white);color:var(--pine);flex:none}
+.ava svg{width:20px;height:20px;fill:var(--leaf);stroke:var(--pine);stroke-width:1.6;stroke-linecap:round}
+.chat{display:flex;flex-direction:column;gap:8px;padding:16px 12px 18px;font-size:14px;line-height:1.5}
+.b{max-width:88%;margin:0;padding:8px 11px 6px;border-radius:14px;color:var(--ink);box-shadow:0 1px 0 rgba(14,77,44,.08)}
+.b time{display:block;text-align:end;font-size:11px;color:#7d8f83;margin-top:2px}
+.b small{color:var(--mute);font-size:13px}
+.b.in{align-self:flex-start;background:var(--white);border-start-start-radius:4px}
+.b.out{align-self:flex-end;background:#DDF0C8;border-start-end-radius:4px}
+.opts{align-self:flex-start;display:grid;gap:4px;width:88%;margin-top:-4px}
+.opts span,.b .list{display:block;text-align:center;background:var(--white);border-radius:10px;padding:8px;color:var(--water);font-weight:600;font-size:14px;box-shadow:0 1px 0 rgba(14,77,44,.08)}
+.b .list{margin-top:8px;border-top:1px solid var(--line);border-radius:0;box-shadow:none;padding:8px 0 2px}
+.b .lnk{color:var(--water);text-decoration:underline;font-weight:600}
+.phone figcaption{margin-top:12px;text-align:center;color:var(--mute);font-size:14px}
+
 /* questions */
 .faq{padding-block:56px 80px}
 .qa{max-width:800px;border-top:1px solid var(--line)}
@@ -190,7 +213,7 @@ footer .wa{direction:ltr;unicode-bidi:isolate}
 @media (min-width:700px){
   .tasks{grid-template-columns:1fr 1fr}
   .points{grid-template-columns:1fr 1fr}
-  .assure{grid-template-columns:repeat(3,auto);justify-content:start;gap:12px 22px}
+  .assure{grid-template-columns:repeat(2,auto);justify-content:start;gap:12px 28px}
 }
 @media (min-width:960px){
   .top .wrap{height:80px}
@@ -205,12 +228,8 @@ footer .wa{direction:ltr;unicode-bidi:isolate}
   .points{grid-template-columns:repeat(4,1fr)}
   .points li{grid-template-columns:1fr}
   .points .i{grid-row:auto;margin-bottom:12px}
-  /* the drip line runs across on wide screens */
-  .steps{grid-template-columns:repeat(4,1fr);gap:28px}
-  .steps::before{inset-inline:14px calc(25% - 35px);top:11px;bottom:auto;width:auto;height:6px}
-  .steps li{padding-inline-start:0;padding-top:66px;padding-bottom:0}
-  .steps li::before{inset-inline-start:0;top:0}
-  .steps li::after{inset-inline-start:9px;top:36px}
+  .how-grid{grid-template-columns:1.1fr .9fr;gap:64px}
+  .phone{position:sticky;top:110px}
   .close .inner{grid-template-columns:1fr auto;align-items:center;padding:56px 60px;border-radius:32px 120px 32px 120px}
   .bar{display:none}
   footer{padding-bottom:40px}
@@ -248,6 +267,7 @@ footer .wa{direction:ltr;unicode-bidi:isolate}
         </div>
         <ul class="assure">
           <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>Full Saudi supervision</li>
+          <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>Booking in English</li>
           <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10.5h18M7 15h3"/></svg>Online payment</li>
           <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-5A8 8 0 1 1 21 12z"/><path d="M9 11h6M9 14h4"/></svg>Live WhatsApp updates</li>
         </ul>
@@ -255,8 +275,8 @@ footer .wa{direction:ltr;unicode-bidi:isolate}
       <figure class="media">
         <img src="../hero.jpg" alt="A Bostanen gardener shaping a shrub in a home garden" width="548" height="936" fetchpriority="high">
         <span class="pipe" aria-hidden="true"><i></i></span>
-        <div class="msg msg-1" aria-hidden="true" lang="ar" dir="rtl"><b>بستانين</b>فريق بستانين في الطريق إليكم، ونوصل خلال 30 دقيقة تقريباً 🚚<time>9:42 ص</time></div>
-        <div class="msg msg-2" aria-hidden="true" lang="ar" dir="rtl"><b>بستانين</b>تمّت زيارة البستنة لحديقتكم ✅<time>11:58 ص</time></div>
+        <div class="msg msg-1" aria-hidden="true"><b>Bostanen</b>The Bostanen team is on its way and should arrive in about 30 minutes 🚚<time>9:42 AM</time></div>
+        <div class="msg msg-2" aria-hidden="true"><b>Bostanen</b>Your gardening visit is complete ✅<time>11:58 AM</time></div>
       </figure>
     </div>
   </section>
@@ -298,7 +318,7 @@ footer .wa{direction:ltr;unicode-bidi:isolate}
           <a class="btn btn-ghost" href="https://wa.me/966551969398?text=Hello%2C%20I%20would%20like%20to%20book%20an%20irrigation%20line">Book an irrigation line</a>
         </article>
       </div>
-      <p class="plans-note">Once you have chosen, WhatsApp will show you the available days and times and send you a payment link straight away.</p>
+      <p class="plans-note">Tap a package and WhatsApp will show you our nearest available times, then send your payment link straight away.</p>
     </div>
   </section>
 
@@ -336,16 +356,36 @@ footer .wa{direction:ltr;unicode-bidi:isolate}
 
   <section class="how" id="how">
     <div class="wrap">
-      <div class="head">
-        <h2>How to book</h2>
-        <p>Four simple steps, all on WhatsApp.</p>
+      <div class="how-grid">
+        <div>
+          <div class="head">
+            <h2>Book in English, from start to finish</h2>
+            <p>Our WhatsApp booking speaks English. Message us in English and every step comes back in English: your times, your payment link and every update from the team.</p>
+          </div>
+          <ol class="steps">
+            <li><h3>Say hello on WhatsApp</h3><p>Tap any booking button on this page, or simply send “Hello”. Our booking assistant replies straight away.</p></li>
+            <li><h3>Pick a time, then your package</h3><p>You will see our three nearest available slots. Tap one and choose your package. None suit you? Type “another day” and choose from the full list.</p></li>
+            <li><h3>Pay to confirm</h3><p>Your payment link arrives at once. As soon as you have paid, your booking is confirmed and a confirmation message follows.</p></li>
+            <li><h3>The team arrives</h3><p>A message when the team sets off, another when it arrives and a final one when your visit is complete.</p></li>
+          </ol>
+          <p class="switch">Prefer Arabic? Tap <span lang="ar" dir="rtl">العربية</span> in our welcome message at any time.</p>
+        </div>
+        <figure class="phone" aria-label="Example of a booking on WhatsApp in English">
+          <div class="screen">
+            <div class="chat-top"><span class="ava" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21c-4.5-2.2-7-6-7-10.2C5 7.5 8 5 12 3c4 2 7 4.5 7 7.8C19 15 16.5 18.8 12 21z"/><path d="M12 8v13"/></svg></span><span><b>Bostanen Gardening</b><small>Business account</small></span></div>
+            <div class="chat">
+              <p class="b out">Hello, I would like to book a large garden visit<time>10:14</time></p>
+              <div class="b in">⏰ Our nearest available times 👇<br>• Saturday · 11 AM<br>• Saturday · 2 PM<br>• Sunday · 8 AM<br><br>None of these suit you? Type “another day”.<time>10:14</time></div>
+              <div class="opts" aria-hidden="true"><span>Saturday 11 AM</span><span>Saturday 2 PM</span><span>Sunday 8 AM</span></div>
+              <p class="b out">Saturday 2 PM<time>10:15</time></p>
+              <div class="b in">You chose Saturday · 2 PM ✅<br>Which service do you need?<span class="list">Choose a service</span><time>10:15</time></div>
+              <p class="b out">Large garden<br><small>Indoor and outdoor · 230 SAR</small><time>10:15</time></p>
+              <div class="b in">Your visit is provisionally booked ✅<br>🌿 Gardening visit · Large garden · 230 SAR<br>📅 Saturday · ⏰ 2 PM<br><br>💳 To confirm your booking, please pay 230 SAR using this link:<br><span class="lnk">Pay 230 SAR</span><time>10:15</time></div>
+            </div>
+          </div>
+          <figcaption>An example booking. Times are illustrative.</figcaption>
+        </figure>
       </div>
-      <ol class="steps">
-        <li><h3>Message us on WhatsApp</h3><p>Tap the booking button and our booking system will reply straight away.</p></li>
-        <li><h3>Choose your package and time</h3><p>You will see the available days and times; pick whichever suits you.</p></li>
-        <li><h3>Pay to confirm</h3><p>You will receive a payment link. Once you have paid, your booking is confirmed and you will receive a confirmation message.</p></li>
-        <li><h3>The team arrives</h3><p>You will get a message when the team is on its way, another when it arrives and one when it has finished.</p></li>
-      </ol>
     </div>
   </section>
 
@@ -355,13 +395,15 @@ footer .wa{direction:ltr;unicode-bidi:isolate}
         <h2>Frequently asked questions</h2>
       </div>
       <div class="qa">
+        <details><summary>Can I book in English?</summary><p>Yes. Message us in English and everything comes back in English: the available times, your payment link, reminders and the team’s updates on the day. To switch to Arabic, tap <span lang="ar" dir="rtl">العربية</span> in our welcome message.</p></details>
         <details><summary>When is my booking confirmed?</summary><p>As soon as you pay, your booking is confirmed and you will receive a confirmation message. We hold your slot for two hours while we await payment; after that, it becomes available again.</p></details>
-        <details><summary>Can I change my appointment?</summary><p>Yes. Send us “reschedule” on WhatsApp and you will see the nearest available slots, so you can move your visit with a single tap.</p></details>
+        <details><summary>Can I change my appointment?</summary><p>Yes. Send us “reschedule” on WhatsApp and you will see the nearest available slots, so you can move your visit with a single tap. To check your booking, send “my appointment”.</p></details>
+        <details><summary>How do I pay?</summary><p>Online, using the payment link we send you on WhatsApp straight after you choose your time. There is nothing to pay on the day.</p></details>
         <details><summary>Where have you worked?</summary><p>We have worked in Riyadh neighbourhoods such as Al Narjis, Al Aqiq and Sedra, and we work in partnership with leading companies in the garden sector.</p></details>
         <details><summary>What is the difference between the small and large garden?</summary><p>The small garden package covers the outdoor garden only; the large garden package covers both indoor and outdoor areas. Both include the same six tasks.</p></details>
         <details><summary>What do you need from me before the visit?</summary><p>Your short National Address (for example, RAKA1234) and your location on Google Maps, sent in the same WhatsApp chat. If you have booked with us before, we will simply ask you to confirm your saved address.</p></details>
         <details><summary>How will I know the team is on its way?</summary><p>You will receive a WhatsApp message when the team sets off, with an estimated arrival time, another when it arrives, and a final one when the visit is complete.</p></details>
-        <details><summary>I would like to speak to someone</summary><p>Send “supervisor” on WhatsApp and your message will go straight to our supervisor, who will reply to you.</p></details>
+        <details><summary>I would like to speak to someone</summary><p>Send “supervisor” on WhatsApp, or tap “Speak to us” in our welcome message. Your message goes straight to our supervisor, and the reply reaches you in English.</p></details>
       </div>
     </div>
   </section>
