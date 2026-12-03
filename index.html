@@ -56,7 +56,7 @@ section{padding-block:20px 56px}section[hidden]{display:none}
 .it b{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.it .t{font-weight:800;white-space:nowrap}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--amber);margin-inline-start:6px;vertical-align:2px}
 .pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap}
-.st-new{background:#fbe8bd;color:#6a4500}.st-sch{background:var(--card);color:var(--mute);box-shadow:inset 0 0 0 1px var(--line)}.st-way{background:#d3edf6;color:#0c5068}.st-arr{background:#e4f3c9;color:#3d5c08}.st-done{background:#0e4d2c;color:#fff}.st-can{background:#f6d9d3;color:#8a2615}
+.st-new{background:#fbe8bd;color:#6a4500}.st-pay{background:#ffd9b0;color:#7a3600}.st-sch{background:var(--card);color:var(--mute);box-shadow:inset 0 0 0 1px var(--line)}.st-way{background:#d3edf6;color:#0c5068}.st-arr{background:#e4f3c9;color:#3d5c08}.st-done{background:#0e4d2c;color:#fff}.st-can{background:#f6d9d3;color:#8a2615}
 .empty{padding:22px;text-align:center;color:var(--mute);border:1.5px dashed var(--line);border-radius:14px}
 /* visits */
 .chips{display:flex;gap:6px;overflow-x:auto;margin:14px 0 10px;padding-bottom:2px}
@@ -112,6 +112,21 @@ label{display:block;font-size:14px;color:var(--mute);font-weight:500}label>input
 @media(prefers-reduced-motion:reduce){.sheet{animation:none}}
 @media(max-width:820px){.grid2{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.lang{margin-inline-start:auto}.f2{grid-template-columns:minmax(0,1fr)}.g2{gap:8px}.logo{height:38px}.tabs{margin-inline-start:0;width:100%}.ov{padding:0;align-items:flex-end}.sheet{border-radius:20px 20px 0 0;max-height:94vh;overflow:auto}}
+.cal{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:12px}
+.cd{border:1.5px solid var(--line);border-radius:16px;padding:10px 12px}.cd.today{border-color:var(--leaf);box-shadow:inset 0 0 0 1px var(--leaf)}
+.cd h3{font-size:15px;margin:0 0 6px;display:flex;justify-content:space-between;gap:8px}
+.sl{display:grid;grid-template-columns:5.4em minmax(0,1fr);gap:8px;align-items:start;padding:6px 0;border-top:1px solid var(--line)}
+.sl .t{font-weight:800;font-size:14px;padding-top:5px}
+.bk{display:block;width:100%;text-align:start;border:0;border-radius:10px;padding:5px 9px;margin-bottom:4px;font-size:14px;font-weight:700;cursor:pointer}
+.bk small{display:block;font-weight:500;opacity:.85;font-size:12px}
+.free{color:var(--mute);font-size:13px;padding-top:5px}
+.wk{display:flex;gap:6px;flex-wrap:wrap}
+.vr.cr{grid-template-columns:minmax(0,1fr) auto}
+.chatbox{max-height:55vh;overflow:auto;display:flex;flex-direction:column;padding:4px 0}
+.bub{max-width:86%;padding:8px 12px;border-radius:14px;margin:4px 0;white-space:pre-wrap;font-size:15px;overflow-wrap:anywhere}
+.bub.in{background:var(--card);align-self:flex-start}.bub.out{background:light-dark(#dff3e6,#173826);align-self:flex-end}
+.bub small{display:block;color:var(--mute);font-size:11px;margin-top:2px}
+#mBadge{display:none!important}
 </style>
 </head>
 <body class="boot">
@@ -119,7 +134,7 @@ label{display:block;font-size:14px;color:var(--mute);font-weight:500}label>input
   <img class="logo" src="logo.png" alt="بستانين — بستنة وزود">
   <i class="sync" id="sync"></i>
   <div class="lang" id="lang" role="group" aria-label="Language"><button data-l="ar" lang="ar">ع</button><button data-l="en" lang="en">EN</button><button data-l="ur" lang="ur">اردو</button></div>
-  <nav class="tabs" id="tabs"><a href="#today" data-v="today" data-i="tab_today"></a><a href="#visits" data-v="visits" data-i="tab_visits"></a><a href="#messages" data-v="messages"><span data-i="tab_messages"></span><em id="mBadge" hidden></em></a><a href="#setup" data-v="setup" data-i="tab_setup"></a></nav>
+  <nav class="tabs" id="tabs"><a href="#today" data-v="today" data-i="tab_today"></a><a href="#cal" data-v="cal" data-i="tab_cal"></a><a href="#visits" data-v="visits" data-i="tab_visits"></a><a href="#customers" data-v="customers" data-i="tab_cust"></a><a href="#setup" data-v="setup" data-i="tab_setup"></a><em id="mBadge" hidden></em></nav>
 </div></header>
 
 <main>
@@ -129,10 +144,21 @@ label{display:block;font-size:14px;color:var(--mute);font-weight:500}label>input
 <section id="v-visits" hidden><div class="wrap narrow" style="max-width:760px">
   <div class="hd"><h1 data-i="tab_visits"></h1><button class="btn pri" data-new data-i="addVisit"></button></div>
   <input id="q" type="search" data-ph="searchPh">
-  <div class="chips" id="fChips"><button class="chip" data-f="today" data-i="f_today"></button><button class="chip" data-f="tomorrow" data-i="f_tomorrow"></button><button class="chip" data-f="next" data-i="f_next"></button><button class="chip" data-f="new" data-i="f_new"></button><button class="chip" data-f="past" data-i="f_past"></button></div>
+  <div class="chips" id="fChips"><button class="chip" data-f="today" data-i="f_today"></button><button class="chip" data-f="tomorrow" data-i="f_tomorrow"></button><button class="chip" data-f="next" data-i="f_next"></button><button class="chip" data-f="new" data-i="f_new"></button><button class="chip" data-f="pay" data-i="f_pay"></button><button class="chip" data-f="past" data-i="f_past"></button></div>
   <div id="vList"></div>
   <p style="margin-top:22px"><label class="lnk" style="display:inline"><span data-i="importZid"></span><input type="file" id="imp" accept=".csv,.xlsx,.xls" hidden></label></p>
   <p class="muted" id="impMsg" hidden></p>
+</div></section>
+
+<section id="v-cal" hidden><div class="wrap">
+  <div class="hd"><div><h1 data-i="tab_cal"></h1><p class="muted" id="wkT" style="margin:2px 0 0"></p></div><div class="wk"><button class="btn sm" data-wk="-1" data-i="prevW"></button><button class="btn sm" data-wk="0" data-i="thisWeek"></button><button class="btn sm" data-wk="1" data-i="nextW"></button></div></div>
+  <div id="calNew" class="att" style="margin:10px 0 0"></div><div class="cal" id="calGrid"></div>
+</div></section>
+
+<section id="v-customers" hidden><div class="wrap narrow" style="max-width:760px">
+  <div class="hd"><h1 data-i="tab_cust"></h1></div>
+  <input id="cq" type="search" data-ph="custSearch">
+  <div id="cList"></div>
 </div></section>
 
 <section id="v-messages" hidden><div class="wrap narrow" style="max-width:700px">
@@ -147,6 +173,10 @@ label{display:block;font-size:14px;color:var(--mute);font-weight:500}label>input
     <div class="box"><h2 data-i="team"></h2><div id="staffList"></div>
       <form class="f2" id="sf"><input name="nm" data-ph="namePh" required><input name="ph" inputmode="tel" data-ph="phonePh"><button class="btn pri" data-i="add"></button></form></div>
     <div class="box"><h2 data-i="staffLink"></h2><p class="muted" style="margin:-6px 0 10px;font-size:14px" data-i="linkHint"></p><div id="tLinks"></div><a class="lnk" href="#team" style="display:inline-block;margin-top:6px" data-i="previewStaff"></a></div>
+    <div class="box"><h2 data-i="payT"></h2><p class="muted" style="margin:-6px 0 10px;font-size:14px" data-i="payHint"></p>
+      <label><span data-i="payLink"></span><input id="payLink" inputmode="url" dir="ltr" placeholder="https://…"></label>
+      <label style="margin-top:10px"><span data-i="holdL"></span><select id="holdH"><option value="1" data-i="h1"></option><option value="2" data-i="h2"></option><option value="3" data-i="h3"></option><option value="24" data-i="h24"></option></select></label>
+      <div class="row" style="margin-top:10px"><button class="btn pri" id="saveBk" data-i="save"></button></div></div>
     <div id="sampleBox"></div>
   </div>
   <div class="box"><h2 data-i="waMsgs"></h2><p class="muted" style="margin:-6px 0 10px;font-size:14px" data-i="waLang"></p><div class="vars" id="vars"></div>
@@ -177,9 +207,10 @@ label{display:block;font-size:14px;color:var(--mute);font-weight:500}label>input
     <div class="g2"><label><span data-i="l_date"></span><input type="date" name="date"></label><label><span data-i="l_time"></span><select name="time"><option value="" data-i="noTime"></option><option value="09:00" data-i="slot9"></option><option value="12:00" data-i="slot12"></option><option value="15:00" data-i="slot15"></option><option value="18:00" data-i="slot18"></option></select></label></div>
     <div class="g2"><label><span data-i="l_staff"></span><select name="staffId"></select></label><label><span data-i="l_service"></span><select name="service"><option value="visit" data-i="sv_visit"></option><option value="irrigation" data-i="sv_irrigation"></option><option value="both" data-i="sv_both"></option><option value="other" data-i="sv_other"></option></select></label></div>
     <div class="g2"><label><span data-i="l_price"></span><input name="price" inputmode="decimal"></label><label><span data-i="l_notes"></span><input name="notes"></label></div>
+    <label class="chk" style="margin-top:8px"><input type="checkbox" name="paid"> <span data-i="paid"></span></label>
     <details><summary data-i="more"></summary><div class="g2" style="margin-top:8px">
       <label><span data-i="l_repeat"></span><select name="repeat"><option value="0" data-i="r0"></option><option value="7" data-i="r7"></option><option value="14" data-i="r14"></option><option value="30" data-i="r30"></option></select></label>
-      <label><span data-i="l_status"></span><select name="status"><option value="new" data-i="st_new"></option><option value="scheduled" data-i="st_scheduled"></option><option value="onway" data-i="st_onway"></option><option value="arrived" data-i="st_arrived"></option><option value="done" data-i="st_done"></option><option value="cancelled" data-i="st_cancelled"></option></select></label>
+      <label><span data-i="l_status"></span><select name="status"><option value="new" data-i="st_new"></option><option value="awaiting_payment" data-i="st_awaiting_payment"></option><option value="scheduled" data-i="st_scheduled"></option><option value="onway" data-i="st_onway"></option><option value="arrived" data-i="st_arrived"></option><option value="done" data-i="st_done"></option><option value="cancelled" data-i="st_cancelled"></option></select></label>
       <label><span data-i="l_site"></span><input name="siteNotes" data-ph="sitePh"></label>
       <label><span data-i="l_order"></span><input name="orderNo"></label></div></details>
     <div class="row" style="margin-top:14px"><button class="btn pri" data-i="save"></button><button type="button" class="lnk" id="vfX" data-i="cancel"></button><button type="button" class="btn danger sm" id="vfDel" style="margin-inline-start:auto"></button></div>
@@ -191,7 +222,7 @@ label{display:block;font-size:14px;color:var(--mute);font-weight:500}label>input
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const I18N={
-ar:{tab_today:'اليوم',tab_visits:'الزيارات',tab_messages:'الرسائل',tab_setup:'الإعدادات',addVisit:'+ زيارة',teams:'الفرق',searchPh:'بحث بالاسم أو الجوال أو الحي',f_today:'اليوم',f_tomorrow:'بكرة',f_next:'القادمة',f_new:'تنتظر موعد',f_past:'السابقة',importZid:'استيراد طلبات من زد',msgsTitle:'رسائل العملاء',sentToday:'المرسلة اليوم',team:'الفريق',namePh:'الاسم',phonePh:'الجوال',add:'إضافة',staffLink:'رابط الموظفين',copy:'نسخ',previewStaff:'معاينة لوحة الموظف',linkHint:'كل فريق له رابط خاص يفتح زياراته بس. أرسله للفريق.',slot9:'9 صباحاً',slot12:'12 ظهراً',slot15:'3 عصراً',slot18:'6 مساءً',clash:'هذا الفريق عنده زيارة في نفس الموعد، اختر وقت أو فريق ثاني',copyLink:'نسخ الرابط',login_t:'منصة بستانين',login_b:'المكتب: أرسل /panel لبوت بستانين في تيليجرام ويوصلك رابط الدخول.\nالفريق: اطلب رابطك من الإدارة.',login_exp:'الرابط انتهى أو غير صحيح.\nالمكتب: أرسل /panel للبوت.\nالفريق: اطلب رابط جديد من الإدارة.',waMsgs:'رسائل واتساب',waLang:'',k_onway:'في الطريق',k_arrived:'وصلنا',k_done:'انتهينا',save:'حفظ',resetT:'الرسائل الأصلية',previewBar:'هذي معاينة لشاشة الموظف',backAdmin:'رجوع للإدارة',myVisits:'زياراتي',change:'تغيير',pickName:'اختر اسمك',hello:'هلا {n}',
+ar:{tab_today:'اليوم',tab_cal:'التقويم',tab_cust:'العملاء',st_awaiting_payment:'بانتظار الدفع',f_pay:'بانتظار الدفع',n_pay:'بانتظار الدفع',prevW:'الأسبوع السابق',thisWeek:'من اليوم',nextW:'الأسبوع الجاي',freeN:'{n} فاضي',visitsN:'{n} زيارة',lastVisit:'آخر زيارة',custSearch:'بحث بالاسم أو الجوال أو العنوان',history:'سجل الطلبات',chat:'محادثة الواتساب',custNotes:'ملاحظات عن العميل',noCust:'ما فيه عملاء للحين.',loading:'جاري التحميل…',bookVisit:'+ زيارة لهذا العميل',custFile:'ملف العميل',noChat:'ما فيه رسائل.',payT:'الدفع',payHint:'رابط واحد يوصل لكل عميل بعد ما يحجز. أول ما يدفع اضغط «تم الدفع» في البوت أو المنصة، ولو كان رابط متجر زد يتأكد الموعد تلقائياً.',payLink:'رابط الدفع',holdL:'مهلة الدفع قبل إلغاء الحجز',h1:'ساعة',h2:'ساعتين',h3:'3 ساعات',h24:'24 ساعة',holdUntil:'ينلغى الساعة {t} إذا ما دفع',badLink:'الرابط لازم يبدأ بـ https://',tab_visits:'الزيارات',tab_messages:'الرسائل',tab_setup:'الإعدادات',addVisit:'+ زيارة',teams:'الفرق',searchPh:'بحث بالاسم أو الجوال أو الحي',f_today:'اليوم',f_tomorrow:'بكرة',f_next:'القادمة',f_new:'تنتظر موعد',f_past:'السابقة',importZid:'استيراد طلبات من زد',msgsTitle:'رسائل العملاء',sentToday:'المرسلة اليوم',team:'الفريق',namePh:'الاسم',phonePh:'الجوال',add:'إضافة',staffLink:'رابط الموظفين',copy:'نسخ',previewStaff:'معاينة لوحة الموظف',linkHint:'كل فريق له رابط خاص يفتح زياراته بس. أرسله للفريق.',slot9:'9 صباحاً',slot12:'12 ظهراً',slot15:'3 عصراً',slot18:'6 مساءً',clash:'هذا الفريق عنده زيارة في نفس الموعد، اختر وقت أو فريق ثاني',copyLink:'نسخ الرابط',login_t:'منصة بستانين',login_b:'المكتب: أرسل /panel لبوت بستانين في تيليجرام ويوصلك رابط الدخول.\nالفريق: اطلب رابطك من الإدارة.',login_exp:'الرابط انتهى أو غير صحيح.\nالمكتب: أرسل /panel للبوت.\nالفريق: اطلب رابط جديد من الإدارة.',waMsgs:'رسائل واتساب',waLang:'',k_onway:'في الطريق',k_arrived:'وصلنا',k_done:'انتهينا',save:'حفظ',resetT:'الرسائل الأصلية',previewBar:'هذي معاينة لشاشة الموظف',backAdmin:'رجوع للإدارة',myVisits:'زياراتي',change:'تغيير',pickName:'اختر اسمك',hello:'هلا {n}',
 l_phone:'الجوال',l_customer:'اسم العميل',l_district:'الحي',l_na:'العنوان الوطني',naPh:'مثال: RHMA1234',l_map:'رابط قوقل ماب',l_date:'التاريخ',l_time:'الوقت',l_staff:'الفريق',l_service:'الخدمة',l_price:'المبلغ (ريال)',l_notes:'ملاحظة للفريق',more:'خيارات أكثر',l_repeat:'التكرار',r0:'مرة واحدة',r7:'كل أسبوع',r14:'كل أسبوعين',r30:'كل شهر',l_status:'الحالة',l_site:'ملاحظات ثابتة عن الموقع',sitePh:'البوابة، محبس الماء…',l_order:'رقم طلب زد',cancel:'إلغاء',del:'حذف',confirmDel:'تأكيد الحذف',confirm:'تأكيد',undo:'تراجع',close:'إغلاق',
 st_new:'تنتظر موعد',st_scheduled:'مجدولة',st_onway:'في الطريق',st_arrived:'في الموقع',st_done:'انتهت',st_cancelled:'ملغاة',sv_visit:'زيارة بستنة',sv_irrigation:'خطوط ري',sv_both:'زيارة + خطوط ري',sv_other:'خدمة أخرى',
 kp_visits:'زيارة اليوم',kp_done:'انتهت',kp_rev:'ريال محصّل',n_msgs:'رسائل للإرسال',n_notes:'ملاحظات من الفريق',n_new:'طلبات بدون موعد',n_rec:'جدولة الزيارات الدورية',of:'{a} من {b}',noVisits:'لا زيارات',noTeam:'بدون فريق',addTeamFirst:'أضف الفريق من الإعدادات.',newNote:'ملاحظة جديدة من الفريق',allTimed:'كل الطلبات لها موعد.',noneHere:'ما فيه زيارات.',sendWa:'إرسال بالواتساب',ignore:'تجاهل',noPending:'ما فيه رسائل تنتظر.',skipped:'تجاهلت',sampleT:'البيانات التجريبية',sampleDel:'حذف البيانات التجريبية',
@@ -199,7 +230,7 @@ eta:'نوصل خلال',min:'د',go_onway:'تحركنا',go_arrived:'وصلنا'
 t_done:'الله يعطيكم العافية',t_ok:'تم',t_noteSent:'وصلت للإدارة',t_photos:'وصلت الصور للإدارة',t_upFail:'ما ارتفعت الصورة، جرّب مرة ثانية',t_saved:'انحفظت',t_deleted:'انحذفت',t_added:'انضاف',t_copied:'انتسخ الرابط',t_copyMan:'انسخه يدوياً',t_pressSave:'اضغط حفظ لاعتمادها',t_noPerm:'ما انحفظ، تأكد من الصلاحية',t_full:'امتلأت مساحة البيانات',t_sched:'انجدولت {n} زيارات',t_notSaved:'ما انحفظت',t_sampleDel:'انحذفت البيانات التجريبية',
 newVisit:'زيارة جديدة',noTime:'بدون موعد',fromTeam:'من الفريق:',map:'الخريطة',sar:'ريال',forTeam:'للفريق',paid:'تم الدفع',setTime:'تحديد موعد',edit:'تعديل',
 s_wait:'جارٍ التحميل',s_on:'متصل',s_bad:'تعذّر الاتصال',s_off:'معاينة: التغييرات ما تنحفظ',i_reading:'جارٍ قراءة الملف…',i_cols:'ما تعرفت على أعمدة الملف. لازم يكون فيه اسم العميل أو الجوال.',i_done:'انضاف {a} طلب',i_dup:'، وتجاهلت {d} موجودة',i_fail:'تعذّرت قراءة الملف. صدّره من زد بصيغة CSV وجرّب مرة ثانية.',orig:'الأصل',translating:'جارٍ الترجمة…'},
-en:{tab_today:'Today',tab_visits:'Visits',tab_messages:'Messages',tab_setup:'Settings',addVisit:'+ Visit',teams:'Teams',searchPh:'Search by name, phone or district',f_today:'Today',f_tomorrow:'Tomorrow',f_next:'Upcoming',f_new:'Needs a time',f_past:'Past',importZid:'Import orders from Zid',msgsTitle:'Customer messages',sentToday:'Sent today',team:'Team',namePh:'Name',phonePh:'Mobile',add:'Add',staffLink:'Staff link',copy:'Copy',previewStaff:'Preview staff screen',linkHint:'Each team has its own link that opens only its visits. Send it to the team.',slot9:'9 am',slot12:'12 noon',slot15:'3 pm',slot18:'6 pm',clash:'This team already has a visit at that time. Pick another time or team.',copyLink:'Copy link',login_t:'Bostanen platform',login_b:'Office: send /panel to the Bostanen bot on Telegram to get your sign-in link.\nTeam: ask the office for your link.',login_exp:'This link has expired or is wrong.\nOffice: send /panel to the bot.\nTeam: ask the office for a new link.',waMsgs:'WhatsApp messages',waLang:'Sent to customers in Arabic',k_onway:'On the way',k_arrived:'Arrived',k_done:'Finished',save:'Save',resetT:'Original messages',previewBar:'This is a preview of the staff screen',backAdmin:'Back to office',myVisits:'My visits',change:'Change',pickName:'Choose your name',hello:'Hi {n}',
+en:{tab_today:'Today',tab_cal:'Calendar',tab_cust:'Customers',st_awaiting_payment:'Awaiting payment',f_pay:'Awaiting payment',n_pay:'awaiting payment',prevW:'Previous week',thisWeek:'From today',nextW:'Next week',freeN:'{n} free',visitsN:'{n} visits',lastVisit:'Last visit',custSearch:'Search by name, phone or address',history:'Order history',chat:'WhatsApp chat',custNotes:'Notes about the customer',noCust:'No customers yet.',loading:'Loading…',bookVisit:'+ Visit for this customer',custFile:'Customer file',noChat:'No messages.',payT:'Payment',payHint:'One link sent to every customer after they book. When they pay, tap “Paid” in the bot or here; with a Zid store link the booking confirms by itself.',payLink:'Payment link',holdL:'Time to pay before the booking is released',h1:'1 hour',h2:'2 hours',h3:'3 hours',h24:'24 hours',holdUntil:'Released at {t} if unpaid',badLink:'The link must start with https://',tab_visits:'Visits',tab_messages:'Messages',tab_setup:'Settings',addVisit:'+ Visit',teams:'Teams',searchPh:'Search by name, phone or district',f_today:'Today',f_tomorrow:'Tomorrow',f_next:'Upcoming',f_new:'Needs a time',f_past:'Past',importZid:'Import orders from Zid',msgsTitle:'Customer messages',sentToday:'Sent today',team:'Team',namePh:'Name',phonePh:'Mobile',add:'Add',staffLink:'Staff link',copy:'Copy',previewStaff:'Preview staff screen',linkHint:'Each team has its own link that opens only its visits. Send it to the team.',slot9:'9 am',slot12:'12 noon',slot15:'3 pm',slot18:'6 pm',clash:'This team already has a visit at that time. Pick another time or team.',copyLink:'Copy link',login_t:'Bostanen platform',login_b:'Office: send /panel to the Bostanen bot on Telegram to get your sign-in link.\nTeam: ask the office for your link.',login_exp:'This link has expired or is wrong.\nOffice: send /panel to the bot.\nTeam: ask the office for a new link.',waMsgs:'WhatsApp messages',waLang:'Sent to customers in Arabic',k_onway:'On the way',k_arrived:'Arrived',k_done:'Finished',save:'Save',resetT:'Original messages',previewBar:'This is a preview of the staff screen',backAdmin:'Back to office',myVisits:'My visits',change:'Change',pickName:'Choose your name',hello:'Hi {n}',
 l_phone:'Mobile',l_customer:'Customer name',l_district:'District',l_na:'National address',naPh:'e.g. RHMA1234',l_map:'Google Maps link',l_date:'Date',l_time:'Time',l_staff:'Team',l_service:'Service',l_price:'Amount (SAR)',l_notes:'Note for the team',more:'More options',l_repeat:'Repeat',r0:'Once',r7:'Every week',r14:'Every 2 weeks',r30:'Every month',l_status:'Status',l_site:'Standing site notes',sitePh:'Gate, water valve…',l_order:'Zid order no.',cancel:'Cancel',del:'Delete',confirmDel:'Confirm delete',confirm:'Confirm',undo:'Undo',close:'Close',
 st_new:'Needs a time',st_scheduled:'Scheduled',st_onway:'On the way',st_arrived:'On site',st_done:'Done',st_cancelled:'Cancelled',sv_visit:'Garden visit',sv_irrigation:'Irrigation lines',sv_both:'Visit + irrigation lines',sv_other:'Other service',
 kp_visits:'visits today',kp_done:'done',kp_rev:'SAR collected',n_msgs:'messages to send',n_notes:'notes from the team',n_new:'orders without a time',n_rec:'schedule recurring visits',of:'{a} of {b}',noVisits:'no visits',noTeam:'No team',addTeamFirst:'Add your team in Settings.',newNote:'New note from the team',allTimed:'Every order has a time.',noneHere:'No visits.',sendWa:'Send on WhatsApp',ignore:'Skip',noPending:'No messages waiting.',skipped:'skipped',sampleT:'Sample data',sampleDel:'Delete sample data',
@@ -207,7 +238,7 @@ eta:'Arriving in',min:'min',go_onway:'We\'re on our way',go_arrived:'We\'ve arri
 t_done:'Well done!',t_ok:'Done',t_noteSent:'Sent to the office',t_photos:'Photos sent to the office',t_upFail:'Photo didn\'t upload, try again',t_saved:'Saved',t_deleted:'Deleted',t_added:'Added',t_copied:'Link copied',t_copyMan:'Copy it manually',t_pressSave:'Press Save to apply',t_noPerm:'Not saved — check your access',t_full:'Data storage is full',t_sched:'{n} visits scheduled',t_notSaved:'Not saved',t_sampleDel:'Sample data deleted',
 newVisit:'New visit',noTime:'No time set',fromTeam:'From the team:',map:'Map',sar:'SAR',forTeam:'For team',paid:'Paid',setTime:'Set a time',edit:'Edit',
 s_wait:'Loading',s_on:'Connected',s_bad:'Can\'t connect',s_off:'Preview: changes aren\'t saved',i_reading:'Reading the file…',i_cols:'Couldn\'t recognise the columns. The file needs a customer name or mobile column.',i_done:'Added {a} orders',i_dup:', skipped {d} already here',i_fail:'Couldn\'t read the file. Export it from Zid as CSV and try again.',orig:'Original',translating:'Translating…'},
-ur:{tab_today:'آج',tab_visits:'وزٹس',tab_messages:'پیغامات',tab_setup:'ترتیبات',addVisit:'+ وزٹ',teams:'ٹیمیں',searchPh:'نام، فون یا محلے سے تلاش کریں',f_today:'آج',f_tomorrow:'کل',f_next:'آنے والی',f_new:'وقت باقی',f_past:'گزشتہ',importZid:'زد سے آرڈر درآمد کریں',msgsTitle:'گاہکوں کے پیغامات',sentToday:'آج بھیجے گئے',team:'ٹیم',namePh:'نام',phonePh:'موبائل',add:'شامل کریں',staffLink:'عملے کا لنک',copy:'کاپی',previewStaff:'عملے کی اسکرین دیکھیں',linkHint:'ہر ٹیم کا اپنا لنک ہے جو صرف اس کی وزٹس کھولتا ہے۔ یہ ٹیم کو بھیجیں۔',slot9:'صبح 9 بجے',slot12:'دوپہر 12 بجے',slot15:'سہ پہر 3 بجے',slot18:'شام 6 بجے',clash:'اس ٹیم کی اسی وقت پہلے سے وزٹ ہے، دوسرا وقت یا ٹیم چنیں۔',copyLink:'لنک کاپی کریں',login_t:'بستانین پلیٹ فارم',login_b:'دفتر: ٹیلیگرام پر بستانین بوٹ کو /panel بھیجیں۔\nٹیم: اپنا لنک دفتر سے لیں۔',login_exp:'یہ لنک ختم ہو گیا ہے یا غلط ہے۔\nٹیم: دفتر سے نیا لنک لیں۔',waMsgs:'واٹس ایپ پیغامات',waLang:'گاہکوں کو عربی میں بھیجے جاتے ہیں',k_onway:'راستے میں',k_arrived:'پہنچ گئے',k_done:'کام مکمل',save:'محفوظ کریں',resetT:'اصل پیغامات',previewBar:'یہ عملے کی اسکرین کا پیش منظر ہے',backAdmin:'دفتر پر واپس',myVisits:'میری وزٹس',change:'تبدیل کریں',pickName:'اپنا نام منتخب کریں',hello:'سلام {n}',
+ur:{tab_today:'آج',tab_cal:'کیلنڈر',tab_cust:'گاہک',st_awaiting_payment:'ادائیگی کا انتظار',f_pay:'ادائیگی باقی',n_pay:'ادائیگی باقی',prevW:'پچھلا ہفتہ',thisWeek:'آج سے',nextW:'اگلا ہفتہ',freeN:'{n} خالی',visitsN:'{n} وزٹس',lastVisit:'آخری وزٹ',custSearch:'نام، موبائل یا پتے سے تلاش',history:'آرڈر کی تاریخ',chat:'واٹس ایپ چیٹ',custNotes:'گاہک کے بارے میں نوٹس',noCust:'ابھی کوئی گاہک نہیں۔',loading:'لوڈ ہو رہا ہے…',bookVisit:'+ اس گاہک کے لیے وزٹ',custFile:'گاہک کی فائل',noChat:'کوئی پیغام نہیں۔',payT:'ادائیگی',payHint:'بکنگ کے بعد ہر گاہک کو ایک ہی لنک جاتا ہے۔ ادائیگی ہونے پر بوٹ یا یہاں «ادائیگی ہو گئی» دبائیں۔',payLink:'ادائیگی کا لنک',holdL:'بکنگ منسوخ ہونے سے پہلے ادائیگی کی مہلت',h1:'1 گھنٹہ',h2:'2 گھنٹے',h3:'3 گھنٹے',h24:'24 گھنٹے',holdUntil:'ادائیگی نہ ہونے پر {t} بجے منسوخ',badLink:'لنک https:// سے شروع ہونا چاہیے',tab_visits:'وزٹس',tab_messages:'پیغامات',tab_setup:'ترتیبات',addVisit:'+ وزٹ',teams:'ٹیمیں',searchPh:'نام، فون یا محلے سے تلاش کریں',f_today:'آج',f_tomorrow:'کل',f_next:'آنے والی',f_new:'وقت باقی',f_past:'گزشتہ',importZid:'زد سے آرڈر درآمد کریں',msgsTitle:'گاہکوں کے پیغامات',sentToday:'آج بھیجے گئے',team:'ٹیم',namePh:'نام',phonePh:'موبائل',add:'شامل کریں',staffLink:'عملے کا لنک',copy:'کاپی',previewStaff:'عملے کی اسکرین دیکھیں',linkHint:'ہر ٹیم کا اپنا لنک ہے جو صرف اس کی وزٹس کھولتا ہے۔ یہ ٹیم کو بھیجیں۔',slot9:'صبح 9 بجے',slot12:'دوپہر 12 بجے',slot15:'سہ پہر 3 بجے',slot18:'شام 6 بجے',clash:'اس ٹیم کی اسی وقت پہلے سے وزٹ ہے، دوسرا وقت یا ٹیم چنیں۔',copyLink:'لنک کاپی کریں',login_t:'بستانین پلیٹ فارم',login_b:'دفتر: ٹیلیگرام پر بستانین بوٹ کو /panel بھیجیں۔\nٹیم: اپنا لنک دفتر سے لیں۔',login_exp:'یہ لنک ختم ہو گیا ہے یا غلط ہے۔\nٹیم: دفتر سے نیا لنک لیں۔',waMsgs:'واٹس ایپ پیغامات',waLang:'گاہکوں کو عربی میں بھیجے جاتے ہیں',k_onway:'راستے میں',k_arrived:'پہنچ گئے',k_done:'کام مکمل',save:'محفوظ کریں',resetT:'اصل پیغامات',previewBar:'یہ عملے کی اسکرین کا پیش منظر ہے',backAdmin:'دفتر پر واپس',myVisits:'میری وزٹس',change:'تبدیل کریں',pickName:'اپنا نام منتخب کریں',hello:'سلام {n}',
 l_phone:'موبائل',l_customer:'گاہک کا نام',l_district:'محلہ',l_na:'قومی پتہ',naPh:'مثال: RHMA1234',l_map:'گوگل میپس لنک',l_date:'تاریخ',l_time:'وقت',l_staff:'ٹیم',l_service:'سروس',l_price:'رقم (ریال)',l_notes:'ٹیم کے لیے نوٹ',more:'مزید اختیارات',l_repeat:'دہرائیں',r0:'ایک بار',r7:'ہر ہفتے',r14:'ہر دو ہفتے',r30:'ہر مہینے',l_status:'حالت',l_site:'جگہ کے مستقل نوٹس',sitePh:'گیٹ، پانی کا والو…',l_order:'زد آرڈر نمبر',cancel:'منسوخ',del:'حذف کریں',confirmDel:'حذف کی تصدیق',confirm:'تصدیق',undo:'واپس',close:'بند کریں',
 st_new:'وقت باقی',st_scheduled:'طے شدہ',st_onway:'راستے میں',st_arrived:'موقع پر',st_done:'مکمل',st_cancelled:'منسوخ',sv_visit:'باغبانی وزٹ',sv_irrigation:'آبپاشی لائنیں',sv_both:'وزٹ + آبپاشی لائنیں',sv_other:'دیگر سروس',
 kp_visits:'آج کی وزٹس',kp_done:'مکمل',kp_rev:'ریال وصول',n_msgs:'بھیجنے کے پیغامات',n_notes:'ٹیم کے نوٹس',n_new:'بغیر وقت کے آرڈر',n_rec:'باقاعدہ وزٹس شیڈول کریں',of:'{b} میں سے {a}',noVisits:'کوئی وزٹ نہیں',noTeam:'بغیر ٹیم',addTeamFirst:'ترتیبات سے اپنی ٹیم شامل کریں۔',newNote:'ٹیم کا نیا نوٹ',allTimed:'ہر آرڈر کا وقت طے ہے۔',noneHere:'کوئی وزٹ نہیں۔',sendWa:'واٹس ایپ پر بھیجیں',ignore:'چھوڑ دیں',noPending:'کوئی پیغام زیر التوا نہیں۔',skipped:'چھوڑ دیا',sampleT:'نمونہ ڈیٹا',sampleDel:'نمونہ ڈیٹا حذف کریں',
@@ -262,7 +293,7 @@ const apiAssets={async upload(blob,visitId){const r=await call('upload',{visitId
 const photo=(v,i)=>(v.photos&&v.photos[i])||PH[i]||'';
 async function loadLinks(){try{const r=await call('team_links');LINKS=r.links||[]}catch(e){LINKS=[]}if(view()==='setup')renderSetup()}
 const linkOf=tk=>location.origin+location.pathname+'?t='+tk;
-const STC={new:'st-new',scheduled:'st-sch',onway:'st-way',arrived:'st-arr',done:'st-done',cancelled:'st-can'};
+const STC={new:'st-new',awaiting_payment:'st-pay',scheduled:'st-sch',onway:'st-way',arrived:'st-arr',done:'st-done',cancelled:'st-can'};
 const ORD=['new','scheduled','onway','arrived','done'];
 const SV_AR={visit:'زيارة بستنة',irrigation:'خطوط ري',both:'زيارة + خطوط ري',other:'خدمة أخرى'},sv=k=>t('sv_'+(k||'other')),PRICE={visit:230,irrigation:95,both:325,other:0};
 const kind=k=>t('k_'+k),rep_=n=>t('r'+n);
@@ -271,7 +302,7 @@ const VARS=['العميل','المدة','الخدمة','المبلغ','الوق�
 const IC={way:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h11v9H3zM14 9h4l3 3v3h-7"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>',arr:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>',done:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>'};
 
 let db=null,assets=null,admin=true,ready=false;
-const S={visits:[],P:{},staff:[],msgs:[],tpl:{...DEF_T}};
+const S={visits:[],P:{},staff:[],msgs:[],cust:[],booking:{},tpl:{...DEF_T}};let wk=0,CQ='',custOpen=null,bkDirty=false;
 const F={list:'today',q:''},eta={},armed={},busy={};let dOff=0,me='',focus='',editing=null,setDirty=false,lastAct=null,pickMe=false;
 try{me=localStorage.getItem('bst-me')||''}catch(e){}
 const normPhone=p=>{let d=digits(p).replace(/\D/g,'');if(d.startsWith('00'))d=d.slice(2);if(d.length===10&&d.startsWith('05'))d='966'+d.slice(1);else if(d.length===9&&d.startsWith('5'))d='966'+d;return d};
@@ -318,7 +349,7 @@ function renderToday(){
   $('#tDate').textContent=fmtD(td);
   $('#kpis').innerHTML=[[L.length,t('kp_visits')],[dn.length,t('kp_done')],...(hasP?[[SAR(rev),t('kp_rev')]]:[])].map(k=>`<div class="kpi"><b>${esc(k[0])}</b><span>${esc(k[1])}</span></div>`).join('');
   const pend=S.msgs.filter(m=>m.status==='pending').length,notes=S.visits.filter(v=>v.crewNote&&!v.noteSeen).length,nw=S.visits.filter(v=>v.status==='new').length,rc=recurring().length,T=[];
-  if(pend)T.push(`<a class="need" href="#messages"><b>${pend}</b>${esc(t('n_msgs'))}</a>`);
+  const pay=S.visits.filter(v=>v.status==='awaiting_payment').length;if(pay)T.push(`<button class="need" data-go="pay"><b>${pay}</b>${esc(t('n_pay'))}</button>`);
   if(notes)T.push(`<button class="need" data-go="notes"><b>${notes}</b>${esc(t('n_notes'))}</button>`);
   if(nw)T.push(`<button class="need" data-go="new"><b>${nw}</b>${esc(t('n_new'))}</button>`);
   if(rc)T.push(`<button class="need" data-go="rec"><b>${rc}</b>${esc(t('n_rec'))}</button>`);
@@ -333,7 +364,7 @@ function renderToday(){
 function renderVisits(){
   const td=today(),f=F.list;$$('#fChips .chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===f));
   let V=S.visits.slice();
-  if(f==='today')V=V.filter(v=>v.date===td);else if(f==='tomorrow')V=V.filter(v=>v.date===addDays(td,1));else if(f==='next')V=V.filter(v=>v.date>td);else if(f==='new')V=V.filter(v=>v.status==='new');else if(f==='past')V=V.filter(v=>v.date&&v.date<td);else if(f==='notes')V=V.filter(v=>v.crewNote&&!v.noteSeen);
+  if(f==='today')V=V.filter(v=>v.date===td);else if(f==='tomorrow')V=V.filter(v=>v.date===addDays(td,1));else if(f==='next')V=V.filter(v=>v.date>td);else if(f==='new')V=V.filter(v=>v.status==='new');else if(f==='pay')V=V.filter(v=>v.status==='awaiting_payment');else if(f==='past')V=V.filter(v=>v.date&&v.date<td);else if(f==='notes')V=V.filter(v=>v.crewNote&&!v.noteSeen);
   if(F.q.trim()){const q=F.q.trim(),qd=normPhone(q).replace(/^966/,'');V=S.visits.filter(v=>[v.customer,v.district,v.orderNo].join(' ').includes(q)||(qd.length>3&&normPhone((S.P[v.id]||{}).phone).includes(qd)))}
   const dir=f==='past'?-1:1;V.sort((a,b)=>dir*((a.date||'9').localeCompare(b.date||'9')||(a.time||'99').localeCompare(b.time||'99')));
   if(!V.length){$('#vList').innerHTML=`<div class="empty">${esc(t(f==='new'?'allTimed':'noneHere'))}</div>`;return}
@@ -361,8 +392,60 @@ function renderSetup(){
   if(LINKS===null){LINKS=[];loadLinks()}
   $('#tLinks').innerHTML=S.staff.map(s=>{const l=(LINKS||[]).find(x=>x.id===s.id);return `<div class="srow"><b>${esc(s.name)}</b>${l?`<button class="btn sm" data-copy="${esc(l.token)}">${esc(t('copyLink'))}</button>`:'<span class="muted">…</span>'}</div>`}).join('');
   if(!setDirty){for(const k in DEF_T){const e=$('#t-'+k);if(document.activeElement!==e)e.value=S.tpl[k]||DEF_T[k]}}
+  if(!bkDirty){const pl=$('#payLink');if(document.activeElement!==pl)pl.value=(S.booking.payLinks||{}).default||'';$('#holdH').value=String(S.booking.holdHours||2)}
   $('#sampleBox').innerHTML=S.visits.some(v=>v.sample)||S.staff.some(s=>s.sample)?`<div class="box"><h2>${esc(t('sampleT'))}</h2><button class="btn danger" id="clrS">${esc(t('sampleDel'))}</button></div>`:'';
 }
+
+/* ---------- office: calendar ---------- */
+const SLOTS=['09:00','12:00','15:00','18:00'],SLOTK={'09:00':'slot9','12:00':'slot12','15:00':'slot15','18:00':'slot18'};
+const fmtDs=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString(LOC[lang],{weekday:'long',day:'numeric',month:'numeric'})};
+function weekStart(){return addDays(today(),wk*7)} // the next 7 days, then week by week
+function renderCal(){
+  const s=weekStart(),days=[...Array(7)].map((_,i)=>addDays(s,i)),td=today(),teams=S.staff.length;
+  $('#wkT').textContent=fmtDs(days[0])+' – '+fmtDs(days[6]);
+  const nw=S.visits.filter(v=>v.status==='new').length,pay=S.visits.filter(v=>v.status==='awaiting_payment').length;
+  $('#calNew').innerHTML=(nw?`<button class="need" data-go="new"><b>${nw}</b>${esc(t('n_new'))}</button>`:'')+(pay?`<button class="need" data-go="pay"><b>${pay}</b>${esc(t('n_pay'))}</button>`:'');
+  const bk=v=>`<button class="bk ${STC[v.status]||'st-sch'}" data-open="${esc(v.id)}">${esc(v.customer||'—')}<small>${esc([staffName(v.staffId),t('st_'+v.status)].filter(Boolean).join(' · '))}</small></button>`;
+  $('#calGrid').innerHTML=days.map(d=>{const L=S.visits.filter(v=>v.date===d&&v.status!=='cancelled'),other=L.filter(v=>!SLOTS.includes(v.time));
+    const row=(lbl,A,slot)=>{const free=slot&&d>=td?Math.max(0,teams-A.length):0;return `<div class="sl"><span class="t">${esc(lbl)}</span><div>${A.map(bk).join('')}${free?`<div class="free">${esc(t('freeN',{n:free}))}</div>`:''}</div></div>`};
+    return `<div class="cd${d===td?' today':''}"><h3><span>${esc(fmtDs(d))}</span><small class="muted">${L.length?esc(t('visitsN',{n:L.length})):''}</small></h3>${SLOTS.map(x=>row(t(SLOTK[x]),L.filter(v=>v.time===x),true)).join('')}${other.length?row('—',other,false):''}</div>`}).join('');
+}
+
+/* ---------- office: customers ---------- */
+function custStats(){const M={};
+  for(const v of S.visits){const p=S.P[v.id];const ph=p&&normPhone(p.phone);if(!ph)continue;const m=M[ph]||(M[ph]={n:0,last:'',open:null});
+    if(v.status!=='cancelled'){m.n++;if(v.date&&v.date<=today()&&v.date>m.last)m.last=v.date}
+    if(['new','awaiting_payment','scheduled','onway','arrived'].includes(v.status))m.open=v}
+  return M}
+function renderCust(){
+  const M=custStats(),q=CQ.trim(),qd=normPhone(q).replace(/^966/,'');let C=S.cust.slice();
+  if(q)C=C.filter(c=>(c.name||'').includes(q)||(qd.length>2&&c.phone.includes(qd))||[c.nationalAddress,c.district].join(' ').toUpperCase().includes(q.toUpperCase()));
+  $('#cList').innerHTML=C.length?C.slice(0,300).map(c=>{const m=M[c.phone]||{n:0};
+    return `<button class="vr cr" data-cust="${esc(c.phone)}"><span><b>${esc(c.name||showPhone(c.phone))}</b><small><bdi dir="ltr">${esc(showPhone(c.phone))}</bdi>${esc([c.district,c.nationalAddress,m.n?t('visitsN',{n:m.n}):'',m.last?t('lastVisit')+' '+fmtDs(m.last):''].filter(Boolean).map(x=>' · '+x).join(''))}</small></span>${m.open?pill(m.open.status):''}</button>`}).join(''):`<div class="empty">${esc(t('noCust'))}</div>`;
+}
+async function openCust(phone){
+  const c=S.cust.find(x=>x.phone===phone)||{phone,name:'',nationalAddress:'',map:'',district:'',notes:''};
+  custOpen=phone;editing=null;$('#ov').hidden=false;$('#vf').hidden=true;$('#shView').hidden=false;$('#shT').textContent=c.name||showPhone(phone);
+  const mu=String(c.map||'').startsWith('https://')?c.map:'',f=(k,lbl,extra='')=>`<label><span>${esc(t(lbl))}</span><input name="${k}" value="${esc(c[k]||'')}"${extra}></label>`;
+  $('#shView').innerHTML=`<form id="cf"><div class="g2">${f('name','l_customer')}<label><span>${esc(t('l_phone'))}</span><input value="${esc(showPhone(phone))}" dir="ltr" readonly></label></div>
+    <div class="g2">${f('district','l_district')}${f('nationalAddress','l_na')}</div>${f('map','l_map',' dir="ltr" inputmode="url"')}
+    <label><span>${esc(t('custNotes'))}</span><textarea name="notes" rows="2">${esc(c.notes||'')}</textarea></label>
+    <div class="row" style="margin-top:10px"><button class="btn pri">${esc(t('save'))}</button>${mu?`<a class="btn" href="${esc(mu)}" target="_blank" rel="noopener">${esc(t('map'))}</a>`:''}<button type="button" class="btn" data-bookfor="${esc(phone)}">${esc(t('bookVisit'))}</button></div></form>
+    <h3 style="margin-top:20px">${esc(t('history'))}</h3><div id="cHist" class="muted">${esc(t('loading'))}</div>
+    <h3 style="margin-top:20px">${esc(t('chat'))}</h3><div id="cChat" class="chatbox muted">${esc(t('loading'))}</div>`;
+  try{const r=await call('customer',{phone});if(custOpen!==phone)return;
+    $('#cHist').innerHTML=(r.visits||[]).length?r.visits.map(v=>{const inner=`<span class="t">${esc(v.date?fmtDs(v.date):'—')}</span><span><b>${esc(sv(v.service))} · ${esc(SAR(v.price))} ${esc(t('sar'))}${v.paid?' ✓':''}</b><small>${esc([v.time?fmtT(v.time):'',staffName(v.staffId),v.notes].filter(Boolean).join(' · '))}</small></span>${pill(v.status)}`;
+      return S.visits.some(x=>x.id===v.id)?`<button class="vr" data-open="${esc(v.id)}">${inner}</button>`:`<div class="vr">${inner}</div>`}).join(''):`<div class="empty">${esc(t('noneHere'))}</div>`;
+    $('#cChat').innerHTML=(r.msgs||[]).length?r.msgs.map(m=>`<div class="bub ${m.dir==='in'?'in':'out'}">${esc(m.body||'['+m.kind+']')}<small>${esc(new Date(m.at).toLocaleString(LOC[lang],{day:'numeric',month:'numeric',hour:'numeric',minute:'2-digit'}))}${m.status==='failed'?' · ⚠️':''}</small></div>`).join(''):`<div class="empty">${esc(t('noChat'))}</div>`;
+    const cc=$('#cChat');cc.scrollTop=cc.scrollHeight}
+  catch(e){if(custOpen===phone){$('#cHist').textContent='—';$('#cChat').textContent='—'}}
+}
+document.addEventListener('submit',e=>{if(e.target.id!=='cf')return;e.preventDefault();const f=e.target.elements,ph=custOpen;if(!ph)return;
+  const b={name:f.name.value.trim(),district:f.district.value.trim(),nationalAddress:f.nationalAddress.value.trim(),map:f.map.value.trim(),notes:f.notes.value.trim()};
+  put('customers',ph,b,true);$('#shT').textContent=b.name||showPhone(ph);toast(t('t_saved'))});
+function saveBooking(){const link=$('#payLink').value.trim();if(link&&!/^https:\/\/\S+$/.test(link)){toast(t('badLink'));return}
+  const booking={payLinks:{default:link},holdHours:+$('#holdH').value||2};S.booking={...S.booking,...booking};bkDirty=false;
+  if(db)db.doc('settings/main').update({booking}).then(()=>toast(t('t_saved')),()=>toast(t('t_notSaved')));else toast(t('t_saved'))}
 
 /* ---------- staff ---------- */
 function noteBox(v){const id=esc(v.id),ids=(v.notePhotos||[]).filter(okId);
@@ -386,7 +469,7 @@ function renderTeam(){
   $('#meBox').hidden=teamMode||(known&&!pickMe);$('#chMe').hidden=teamMode||!known||pickMe;$('#hi').textContent=known?t('hello',{n:staffName(me)}):t('myVisits');
   $$('#dChips .chip').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.d===dOff));
   if(!known){$('#jobs').innerHTML='';return}
-  const d=addDays(today(),dOff),L=dayList(d).filter(v=>v.staffId===me&&v.status!=='new'),open=L.filter(v=>v.status!=='done'),done=L.filter(v=>v.status==='done');
+  const d=addDays(today(),dOff),L=dayList(d).filter(v=>v.staffId===me&&v.status!=='new'&&v.status!=='awaiting_payment'),open=L.filter(v=>v.status!=='done'),done=L.filter(v=>v.status==='done');
   const cur=L.find(v=>v.id===focus)||open.find(v=>v.status==='onway'||v.status==='arrived')||open[0];
   const keep={},ae=document.activeElement,fa=ae&&ae.dataset&&ae.dataset.note;$$('[data-note]').forEach(t=>keep[t.dataset.note]=t.value);const openNote=!!$('#jobs details.nb[open]');
   const rows=(A,lbl)=>A.length?`<div class="later"><h3>${esc(lbl)}</h3>${A.map(v=>`<button class="up" data-focus="${esc(v.id)}"><span class="t">${esc(fmtT(v.time))}</span><span><b>${esc(v.customer)}</b><br><small>${esc(v.district||'')}</small></span>${pill(v.status)}</button>`).join('')}</div>`:'';
@@ -419,27 +502,29 @@ function refreshView(){
   ${v.crewNote||ids.length?`<div class="note"><b>${esc(t('fromTeam'))}</b> ${txH(v,'crewNote')}${ids.length?`<div class="pics" style="margin-top:8px">${ids.map(i=>`<a href="${esc(photo(v,i))}" target="_blank" rel="noopener"><img src="${esc(photo(v,i))}" alt=""></a>`).join('')}</div>`:''}</div>`:''}
   <dl class="kv"><dt>${esc(t('l_staff'))}</dt><dd>${esc(staffName(v.staffId)||'—')}</dd><dt>${esc(t('loc'))}</dt><dd>${esc(loc||'—')}${mu?` · <a href="${esc(mu)}" target="_blank" rel="noopener">${esc(t('map'))}</a>`:''}</dd>${p.phone?`<dt>${esc(t('l_phone'))}</dt><dd><bdi dir="ltr">${esc(showPhone(p.phone))}</bdi></dd>`:''}<dt>${esc(t('l_service'))}</dt><dd>${esc(sv(v.service))}${p.price!=null?' · '+SAR(p.price)+' '+esc(t('sar')):''}${+v.repeat?' · '+esc(rep_(v.repeat)):''}</dd>${v.notes?`<dt>${esc(t('forTeam'))}</dt><dd>${txH(v,'notes')}</dd>`:''}${v.siteNotes?`<dt>${esc(t('notesL').replace(':',''))}</dt><dd>${txH(v,'siteNotes')}</dd>`:''}</dl>
   ${v.log&&v.log.length?`<p class="muted" style="margin:0 0 10px;font-size:14px">${esc(v.log.map(e=>kind(e.s)+' '+fmtAt(e.at)).join(' · '))}</p>`:''}
+  ${v.status==='awaiting_payment'&&p.holdUntil?`<p class="muted" style="margin:0 0 8px">⏳ ${esc(t('holdUntil',{t:fmtAt(p.holdUntil)}))}</p>`:''}
   ${S.P[v.id]?`<label class="chk"><input type="checkbox" data-paid="${esc(v.id)}" ${p.paid?'checked':''}> ${esc(t('paid'))}</label>`:''}
-  <div class="row" style="margin-top:12px"><button class="btn pri" id="toEdit">${esc(t(v.status==='new'?'setTime':'edit'))}</button></div>`;
+  <div class="row" style="margin-top:12px"><button class="btn pri" id="toEdit">${esc(t(v.status==='new'?'setTime':'edit'))}</button>${normPhone(p.phone)?`<button class="btn" data-cust="${esc(normPhone(p.phone))}">${esc(t('custFile'))}</button>`:''}</div>`;
 }
 function editForm(){
-  const v=editing||{date:today(),service:'visit',status:'scheduled',repeat:0},p=(editing&&S.P[editing.id])||{price:PRICE.visit};
+  const v=editing||{date:today(),service:'visit',status:'new',repeat:0},p=(editing&&S.P[editing.id])||{price:PRICE.visit};
   vf.staffId.innerHTML=`<option value="">${esc(t('noTeam'))}</option>`+S.staff.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
   if(v.time&&![...vf.time.options].some(o=>o.value===v.time))vf.time.add(new Option(fmtT(v.time),v.time));
   for(const k of ['customer','district','nationalAddress','map','date','time','service','staffId','status','orderNo','notes','siteNotes'])vf[k].value=v[k]??'';
   if(v.status==='new'&&!v.date)vf.date.value=today();
-  vf.repeat.value=String(v.repeat||0);vf.phone.value=p.phone?showPhone(p.phone):'';vf.price.value=p.price??'';
+  vf.repeat.value=String(v.repeat||0);vf.phone.value=p.phone?showPhone(p.phone):'';vf.price.value=p.price??'';vf.paid.checked=!!p.paid;
   vf.querySelector('details').open=false;const d=$('#vfDel');d.hidden=!editing;d.dataset.armed='';d.textContent=t('del');
   $('#shView').hidden=true;vf.hidden=false;
 }
-const closeV=()=>{$('#ov').hidden=true;editing=null};
+const closeV=()=>{$('#ov').hidden=true;editing=null;custOpen=null};
 vf.service.addEventListener('change',()=>{const p=PRICE[vf.service.value];if(p)vf.price.value=p});
 vf.phone.addEventListener('change',()=>{if(editing)return;const ph=normPhone(vf.phone.value);if(!ph)return;const prev=S.visits.filter(x=>normPhone((S.P[x.id]||{}).phone)===ph).sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];if(!prev)return;for(const k of ['customer','district','nationalAddress','map','siteNotes'])if(!vf[k].value)vf[k].value=prev[k]||'';if(!vf.staffId.value)vf.staffId.value=prev.staffId||''});
 vf.addEventListener('submit',e=>{e.preventDefault();
   const b={customer:vf.customer.value.trim(),district:vf.district.value.trim(),nationalAddress:vf.nationalAddress.value.trim(),map:vf.map.value.trim(),date:vf.date.value,time:vf.time.value,service:vf.service.value,staffId:vf.staffId.value,repeat:+vf.repeat.value,status:vf.status.value,orderNo:vf.orderNo.value.trim(),notes:vf.notes.value.trim(),siteNotes:vf.siteNotes.value.trim()};
-  if(b.status==='new'&&b.date&&b.time)b.status='scheduled';
+  const paidNow=vf.paid.checked;
+  if((b.status==='new'&&b.date&&b.time)||(b.status==='awaiting_payment'&&paidNow))b.status=paidNow?'scheduled':'awaiting_payment';
   if(b.staffId&&b.date&&b.time&&b.status!=='cancelled'&&S.visits.some(x=>x.id!==(editing&&editing.id)&&x.staffId===b.staffId&&x.date===b.date&&x.time===b.time&&x.status!=='cancelled')){toast(t('clash'));return}
-  const pv={phone:normPhone(vf.phone.value),price:num(vf.price.value),paid:!!(editing&&(S.P[editing.id]||{}).paid)};
+  const pv={phone:normPhone(vf.phone.value),price:num(vf.price.value),paid:paidNow};
   let vid;if(editing){vid=editing.id;put('visits',vid,{...b,sample:false},true).then(()=>ensureTr({...(S.visits.find(x=>x.id===vid)||{}),...b,id:vid}));put('private',vid,pv)}else{vid=newId('visits');put('visits',vid,{...b,source:'manual',log:[],crewNote:'',created:Date.now()}).then(()=>ensureTr({...b,id:vid}));put('private',vid,pv)}
   toast(t('t_saved'));closeV()});
 $('#shX').onclick=closeV;$('#vfX').onclick=()=>editing?openV(editing.id):closeV();
@@ -455,9 +540,13 @@ async function scheduleRecurring(){
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
-  const el=e.target.closest('[data-open],[data-new],[data-go],[data-sdel],[data-eta],[data-act],[data-focus],[data-sent],[data-skip],[data-sendnote],[data-save],#toEdit,#clrS,[data-copy],#resetT,#toastU,#chMe,#fChips .chip,#dChips .chip,#lang button');if(!el)return;
+  const el=e.target.closest('[data-open],[data-new],[data-go],[data-sdel],[data-eta],[data-act],[data-focus],[data-sent],[data-skip],[data-sendnote],[data-save],#toEdit,#clrS,[data-copy],#resetT,#toastU,#chMe,#fChips .chip,#dChips .chip,#lang button,[data-cust],[data-bookfor],[data-wk],#saveBk');if(!el)return;
   const d=el.dataset;
-  if(d.open)openV(d.open);
+  if(d.open){custOpen=null;openV(d.open)}
+  else if(d.cust)openCust(d.cust);
+  else if(d.bookfor){const ph=d.bookfor,c=S.cust.find(x=>x.phone===ph)||{};custOpen=null;openV();vf.phone.value=showPhone(ph);vf.customer.value=c.name||'';vf.district.value=c.district||'';vf.nationalAddress.value=c.nationalAddress||'';vf.map.value=c.map||''}
+  else if('wk' in d){wk=+d.wk?wk+(+d.wk):0;renderCal()}
+  else if(el.id==='saveBk')saveBooking();
   else if('new' in d)openV();
   else if(el.id==='toEdit')editForm();
   else if(d.go){if(d.go==='rec')scheduleRecurring();else{F.list=d.go;location.hash='#visits';renderVisits()}}
@@ -486,6 +575,8 @@ document.addEventListener('change',async e=>{const el=e.target,d=el.dataset||{};
 });
 async function shrink(f){try{const img=await createImageBitmap(f),s=Math.min(1,1400/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(b=>r(b||f),'image/jpeg',.82))}catch(e){return f}}
 $('#q').addEventListener('input',e=>{F.q=e.target.value;renderVisits()});
+$('#cq').addEventListener('input',e=>{CQ=e.target.value;renderCust()});
+['#payLink','#holdH'].forEach(s=>$(s).addEventListener('input',()=>bkDirty=true));
 $('#meSel').addEventListener('change',e=>{me=e.target.value;pickMe=false;try{localStorage.setItem('bst-me',me)}catch(x){}renderTeam()});
 $('#sf').addEventListener('submit',e=>{e.preventDefault();const f=e.target.elements;put('staff',newId('staff'),{name:f.nm.value.trim(),phone:normPhone(f.ph.value),created:Date.now()});e.target.reset();toast(t('t_added'));setTimeout(loadLinks,1500)});
 let lastTA=null;$('#vars').innerHTML=VARS.map(v=>`<button type="button" data-v="${v}">{${v}}</button>`).join('');
@@ -516,13 +607,13 @@ $('#imp').addEventListener('change',async e=>{const file=e.target.files[0];e.tar
 function applyLang(){const h=document.documentElement;h.lang=lang;h.dir=lang==='en'?'ltr':'rtl';
   $$('[data-i]').forEach(e=>e.textContent=t(e.dataset.i));$$('[data-ph]').forEach(e=>e.placeholder=t(e.dataset.ph));$$('[data-al]').forEach(e=>e.setAttribute('aria-label',t(e.dataset.al)));
   $$('#lang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===lang));if(setSync.k)setSync(setSync.k);render();if(!$('#ov').hidden){if(editing&&$('#vf').hidden)refreshView();else if(!editing)$('#shT').textContent=t('newVisit')}}
-function view(){const h=location.hash.slice(1);if(!admin||h==='team')return'team';return['today','visits','messages','setup'].includes(h)?h:'today'}
+function view(){const h=location.hash.slice(1);if(!admin||h==='team')return'team';return['today','cal','visits','customers','messages','setup'].includes(h)?h:'today'}
 function render(){if(!ready)return;const v=view();document.body.classList.remove('boot');$('#tabs').hidden=!admin||v==='team';
-  $('#login').hidden=true;for(const k of ['today','visits','messages','setup','team'])$('#v-'+k).hidden=k!==v;$$('#tabs a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.v===v));
+  $('#login').hidden=true;for(const k of ['today','cal','visits','customers','messages','setup','team'])$('#v-'+k).hidden=k!==v;$$('#tabs a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.v===v));
   if(editing&&!$('#ov').hidden&&$('#vf').hidden){const ev=S.visits.find(x=>x.id===editing.id);if(ev&&ev!==editing){editing=ev;refreshView()}}
-  renderMsgs();({today:renderToday,visits:renderVisits,messages:()=>{},setup:renderSetup,team:renderTeam})[v]()}
+  renderMsgs();({today:renderToday,cal:renderCal,visits:renderVisits,customers:renderCust,messages:()=>{},setup:renderSetup,team:renderTeam})[v]()}
 applyLang();setSync('wait');
-function showLogin(expired){document.body.classList.remove('boot');$('#tabs').hidden=true;for(const k of ['today','visits','messages','setup','team'])$('#v-'+k).hidden=true;
+function showLogin(expired){document.body.classList.remove('boot');$('#tabs').hidden=true;for(const k of ['today','cal','visits','customers','messages','setup','team'])$('#v-'+k).hidden=true;
   $('#login').hidden=false;$('#loginMsg').textContent=t(expired?'login_exp':'login_b');setSync('off')}
 (async()=>{
   if(!TOKEN){showLogin(false);return}
@@ -534,7 +625,8 @@ function showLogin(expired){document.body.classList.remove('boot');$('#tabs').hi
   db.collection('staff').onSnapshot(s=>{S.staff=s.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>(a.no||a.created||0)-(b.no||b.created||0));ok('s',s);render()},bad);
   if(admin){
     db.collection('messages').onSnapshot(s=>{S.msgs=s.docs.map(x=>({id:x.id,...x.data()}));render()},()=>{});
-    db.doc('settings/main').onSnapshot(s=>{const x=s.exists&&s.data()||{};S.tpl={...DEF_T,...(x.tpl||{})};render()},()=>{});
+    db.doc('settings/main').onSnapshot(s=>{const x=s.exists&&s.data()||{};S.tpl={...DEF_T,...(x.tpl||{})};S.booking=x.booking||{};render()},()=>{});
+    db.collection('customers').onSnapshot(s=>{S.cust=s.docs.map(x=>({id:x.id,...x.data()}));render()},()=>{});
     db.collection('private').onSnapshot(s=>{const P={};s.docs.forEach(x=>P[x.id]=x.data());S.P=P;render()},()=>{});
   }
 })();
