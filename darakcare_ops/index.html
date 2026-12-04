@@ -247,6 +247,8 @@ function shell() {
   $("nav.tabs").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) { S.tab = b.dataset.tab; shell(); render(); } };
 }
 async function boot() {
+  // the "today" figures are asked for together with the settings, so opening the page waits for one round trip, not two
+  if (S.tab === "today") S.todayFirst = api("today");
   const r = await api("boot");
   if (!r.ok) return r.error === "انتهت الجلسة" ? null : ($("#app").innerHTML = `<div class="gate"><b>دارك</b><p>${esc(r.error)}</p><button class="btn" onclick="location.reload()">إعادة المحاولة</button></div>`);
   Object.assign(S, { sections: r.sections, products: r.products, staff: r.staff, members: r.members, settings: r.settings || {} });
@@ -269,7 +271,8 @@ async function viewToday() {
     const r = e.target.closest("[data-visit]");
     if (r) return editVisit(S.visits.find((x) => x.id === r.dataset.visit));
   };
-  const r = await api("today");
+  const r = await (S.todayFirst || api("today"));
+  S.todayFirst = null;
   if (S.tab !== "today" || !$("#tbody")) return;
   if (!r.ok) return ($("#tbody").innerHTML = `<div class="empty">${esc(r.error || "تعذر التحميل")}</div>`);
   const st = r.stats || {}, wait = r.waiting || [], vs = r.visits || [];
