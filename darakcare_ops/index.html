@@ -116,6 +116,11 @@ label textarea{min-height:72px;resize:vertical}
 .slot.taken.wait{background:var(--warn-soft);border-color:var(--warn-soft)}
 .slot.taken span{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .slot.past{opacity:.45}
+.slot.hid{border-style:dashed;color:var(--muted)}
+.slot.hid .t{text-decoration:line-through}
+.slot.hid span,.slot.addt span{font-size:13.5px}
+.slot.addt{border-style:dashed;border-color:var(--green-2);color:var(--green)}
+.calhint{margin:0 0 12px;color:var(--muted);font-size:14px}
 .cother{margin-top:8px;font-size:13.5px;color:var(--muted)}
 .cother button{background:none;border:0;padding:0;color:var(--green);text-decoration:underline}
 #toast{position:fixed;inset-inline:0;bottom:18px;display:flex;justify-content:center;pointer-events:none;z-index:20}
@@ -252,7 +257,8 @@ async function viewCal() {
   if (!S.calFrom) S.calFrom = today();
   const sec = secOf(S.calSec);
   const from = S.calFrom, to = addDays(from, 6);
-  v.innerHTML = `<div class="bar"><h2>الحجز والتقويم</h2><button class="btn" id="add">حجز جديد</button></div>
+  v.innerHTML = `<div class="bar"><h2>الحجز والتقويم</h2><div class="chips"><button class="chip" id="editT" aria-pressed="${!!S.calEdit}">تعديل المواعيد</button>${S.calEdit ? `<button class="chip" id="weekly">الأوقات الأسبوعية</button>` : ""}</div><button class="btn" id="add">حجز جديد</button></div>
+    ${S.calEdit ? `<p class="calhint">اضغط أي موعد متاح لتغيير وقته أو إخفائه في ذاك اليوم، واضغط الموعد المخفي لإظهاره. «إضافة موعد» تضيف وقتاً ليوم واحد. الأوقات الدائمة لكل يوم تتعدل من «الأوقات الأسبوعية». أي تعديل يوصل للعميل في الواتساب مباشرة.</p>` : ""}
     <div class="chips" style="margin-bottom:12px">${secs.map((s) => `<button class="chip" data-sec="${s.id}" aria-pressed="${s.id === S.calSec}">${esc((s.emoji || "") + " " + s.name_ar)}</button>`).join("")}</div>
     <div class="week"><button class="btn quiet" data-go="-7" ${from <= today() ? "disabled" : ""}>السابق</button><b>${esc(dayLabel(from))} إلى ${esc(dayLabel(to))}</b><button class="btn quiet" data-go="7">التالي</button></div>
     <div id="cal"><div class="empty">جاري التحميل…</div></div>`;
@@ -267,36 +273,73 @@ async function viewCal() {
     if (f) { const [d, t] = f.dataset.free.split("|"); return editVisit(null, { sectionId: S.calSec, date: d, time: t, staffId: sec?.team_id || "", price: 0, qty: 1, status: "" }); }
     if (e.target.id === "add") return editVisit(null, { sectionId: S.calSec, date: "", time: "", price: 0, qty: 1, status: "" });
     if (e.target.id === "toSec") { S.tab = "sections"; shell(); render(); }
+    if (e.target.id === "editT") { S.calEdit = !S.calEdit; return viewCal(); }
+    if (e.target.id === "weekly" && sec) return editSection(sec);
+    const sl = e.target.closest("[data-slot]");
+    if (sl) { const [d, t, state, extra] = sl.dataset.slot.split("|"); return state === "hidden" ? setSlot(d, t, "show", "صار الموعد ظاهراً للعملاء") : editSlot(d, t, extra === "1"); }
+    const ad = e.target.closest("[data-addt]");
+    if (ad) return addSlot(ad.dataset.addt);
   };
   if (!sec) return ($("#cal").innerHTML = `<div class="list"><div class="empty"><b>لا يوجد قسم له مواعيد</b>فعّل المواعيد لقسم واحد على الأقل.<br><button class="btn ghost" id="toSec" style="margin-top:10px">فتح الأقسام والمواعيد</button></div></div>`);
-  const r = await api("visits.list", { from, to });
-  if (!r.ok) return ($("#cal").innerHTML = `<div class="empty">${esc(r.error)}</div>`);
+  const [r, c] = await Promise.all([api("visits.list", { from, to }), api("cal.slots", { sectionId: sec.id, from, to })]);
+  if (!r.ok || !c.ok) return ($("#cal").innerHTML = `<div class="empty">${esc(r.error || c.error)}</div>`);
   S.visits = r.visits;
   const live = r.visits.filter((x) => x.status !== "cancelled" && x.date);
-  const slots = (sec.slots || []).map((x) => (typeof x === "string" ? x : x?.t)).filter(Boolean).sort();
   const now = new Date(Date.now() + 3 * 3600000).toISOString().slice(11, 16);
+  const edit = !!S.calEdit;
   let html = "";
-  if (!slots.length || !(sec.days || []).length) html += `<div class="list" style="margin-bottom:10px"><div class="empty"><b>قسم ${esc(sec.name_ar)} بدون أيام أو أوقات</b>حدد أيام العمل وأوقات الزيارات حتى تظهر المواعيد المتاحة هنا وللعميل في الواتساب.<br><button class="btn ghost" id="toSec" style="margin-top:10px">فتح الأقسام والمواعيد</button></div></div>`;
+  if (!(sec.slots || []).length || !(sec.days || []).length) html += `<div class="list" style="margin-bottom:10px"><div class="empty"><b>قسم ${esc(sec.name_ar)} بدون أيام أو أوقات</b>حدد أيام العمل وأوقات الزيارات حتى تظهر المواعيد المتاحة هنا وللعميل في الواتساب.<br><button class="btn ghost" id="toSec" style="margin-top:10px">فتح الأقسام والمواعيد</button></div></div>`;
   for (let i = 0; i < 7; i++) {
-    const d = addDays(from, i), dow = new Date(d + "T12:00:00Z").getUTCDay();
-    const open = (sec.days || []).includes(dow) && slots.length;
+    const d = addDays(from, i);
+    // the day's times and their state come from the server: the same list the customer is offered in WhatsApp
+    const ts = c.slots.filter((x) => x.d === d);
     const dayV = live.filter((x) => x.date === d);
-    // a time is taken when the section's team already has a visit then (any section), or this section has one
-    const at = (t) => dayV.find((x) => x.time === t && (sec.team_id ? x.staffId === sec.team_id : x.sectionId === sec.id));
     const shown = new Set();
-    const tiles = open ? slots.map((t) => {
-      const x = at(t);
-      if (x) { shown.add(x.id); const w = x.status === "awaiting_payment" || x.status === "new"; return `<button class="slot taken ${w ? "wait" : ""}" data-visit="${x.id}"><b class="t">${time12(t)}</b><span>${esc(x.customer)} · ${STATUS[x.status]}</span></button>`; }
-      const past = d === today() && t <= now;
-      return past ? `<div class="slot past"><b class="t">${time12(t)}</b><span>انتهى وقته</span></div>` : `<button class="slot free" data-free="${d}|${t}"><b class="t">${time12(t)}</b><span>متاح، اضغط للحجز</span></button>`;
-    }).join("") : "";
+    const isPast = (t) => d < today() || (d === today() && t <= now);
+    const tiles = ts.map((x) => {
+      const t = x.t, v = x.state === "taken" ? dayV.find((y) => y.id === x.visitId) : null;
+      if (v) { shown.add(v.id); const w = v.status === "awaiting_payment" || v.status === "new"; return `<button class="slot taken ${w ? "wait" : ""}" data-visit="${v.id}"><b class="t">${time12(t)}</b><span>${esc(v.customer)} · ${STATUS[v.status]}</span></button>`; }
+      if (x.state === "taken") return `<div class="slot past"><b class="t">${time12(t)}</b><span>محجوز</span></div>`;
+      if (x.state === "hidden") return edit ? `<button class="slot hid" data-slot="${d}|${t}|hidden|${x.extra ? 1 : 0}"><b class="t">${time12(t)}</b><span>مخفي، اضغط لإظهاره</span></button>` : `<div class="slot hid"><b class="t">${time12(t)}</b><span>مخفي عن العملاء</span></div>`;
+      if (isPast(t)) return `<div class="slot past"><b class="t">${time12(t)}</b><span>انتهى وقته</span></div>`;
+      return edit ? `<button class="slot free" data-slot="${d}|${t}|free|${x.extra ? 1 : 0}"><b class="t">${time12(t)}</b><span>${x.extra ? "مضاف لهذا اليوم، " : ""}اضغط للتعديل</span></button>` : `<button class="slot free" data-free="${d}|${t}"><b class="t">${time12(t)}</b><span>متاح، اضغط للحجز</span></button>`;
+    }).join("") + (edit && d >= today() ? `<button class="slot addt" data-addt="${d}"><b class="t">＋</b><span>إضافة موعد</span></button>` : "");
     const rest = dayV.filter((x) => !shown.has(x.id));
-    const free = open ? slots.filter((t) => !at(t) && !(d === today() && t <= now)).length : 0;
-    html += `<div class="cday ${open || rest.length ? "" : "closed"}"><h4>${esc(dayLabel(d))}<small>${open ? (free ? `${free} متاح` : "مكتمل") : "لا مواعيد لهذا القسم"}</small></h4>
-      ${open ? `<div class="cgrid">${tiles}</div>` : ""}
+    const free = ts.filter((x) => x.state === "free" && !isPast(x.t)).length;
+    html += `<div class="cday ${ts.length || rest.length || edit ? "" : "closed"}"><h4>${esc(dayLabel(d))}<small>${ts.length ? (free ? `${free} متاح` : "مكتمل") : "لا مواعيد لهذا القسم"}</small></h4>
+      ${tiles ? `<div class="cgrid">${tiles}</div>` : ""}
       ${rest.length ? `<div class="cother">حجوزات أخرى في اليوم: ${rest.map((x) => `<button data-visit="${x.id}">${time12(x.time)} ${esc(x.customer)}${secOf(x.sectionId) ? " (" + esc(secOf(x.sectionId).name_ar) + ")" : ""}</button>`).join("، ")}</div>` : ""}</div>`;
   }
   $("#cal").innerHTML = html;
+}
+// one change to one day's times, then the calendar again
+async function setSlot(date, time, action, done) {
+  const r = await api("slots.set", { sectionId: S.calSec, date, time, action });
+  if (r.ok) { if (done) toast(done); viewCal(); } else toast(r.error || "تعذر الحفظ");
+  return r;
+}
+function editSlot(d, t, extra) {
+  openDlg(`${dayLabel(d)} · ${time12(t)}`, `
+    <label class="full">الوقت<input type="time" name="time" class="num" required value="${esc(t)}"></label>
+    <p class="full" style="margin:0;color:var(--muted);font-size:14px">${extra ? "هذا موعد مضاف لهذا اليوم فقط." : "التغيير والإخفاء لهذا اليوم فقط. باقي الأسابيع ما تتأثر."}</p>`,
+    `<button class="btn" value="move">حفظ الوقت</button><button class="btn ghost" value="hide">${extra ? "حذف الموعد" : "إخفاء الموعد"}</button>`, async (f, which) => {
+      if (which === "hide") return setSlot(d, t, extra ? "remove" : "hide", extra ? "تم حذف الموعد" : "تم إخفاء الموعد عن العملاء");
+      const nt = String(f.time || "").slice(0, 5);
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(nt)) return { ok: false, error: "اكتب الوقت مثل 08:00 أو 15:30." };
+      if (nt === t) return { ok: true };
+      const r = await api("slots.set", { sectionId: S.calSec, date: d, time: nt, action: "add" });
+      if (!r.ok) return r;
+      return setSlot(d, t, extra ? "remove" : "hide", `صار الموعد ${time12(nt)}`);
+    });
+}
+function addSlot(d) {
+  openDlg(`إضافة موعد · ${dayLabel(d)}`, `<label class="full">الوقت<input type="time" name="time" class="num" required></label>
+    <p class="full" style="margin:0;color:var(--muted);font-size:14px">يضاف لهذا اليوم فقط، ويظهر للعميل في الواتساب مباشرة.</p>`,
+    `<button class="btn" value="save">إضافة</button>`, async (f) => {
+      const nt = String(f.time || "").slice(0, 5);
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(nt)) return { ok: false, error: "اكتب الوقت مثل 08:00 أو 15:30." };
+      return setSlot(d, nt, "add", "تمت إضافة الموعد");
+    });
 }
 
 // ---------- orders ----------
@@ -412,6 +455,8 @@ function editSection(s) {
     <label class="check full"><input type="checkbox" name="has_slots" ${s.has_slots ? "checked" : ""}>القسم له مواعيد (الغِ العلامة لقسم منتجات فقط)</label>
     <div class="full"><label>أيام العمل</label><div class="days">${DAYS.map((d, i) => `<label><input type="checkbox" name="days" data-multi="1" value="${i}" ${(s.days || []).includes(i) ? "checked" : ""}>${d}</label>`).join("")}</div></div>
     <label class="full">أوقات بداية المواعيد (وقت في كل سطر، بصيغة ٢٤ ساعة مثل 08:00)<textarea name="slots" class="num" placeholder="08:00&#10;10:00&#10;13:00&#10;15:00">${esc((s.slots || []).join("\n"))}</textarea></label>
+    <p class="full" style="margin:0;font-weight:500">أوقات خاصة ليوم معين <span style="font-weight:400;color:var(--muted)">(اتركه فاضي لو اليوم يمشي على الأوقات العامة)</span></p>
+    ${DAYS.map((d, i) => `<label>${d}<input name="ds${i}" class="num" value="${esc((((s.day_slots || {})[i]) || []).join(" "))}" placeholder="مثل 14:00 18:00"></label>`).join("")}
     <label>الفريق المنفذ<select name="team_id"><option value="">بدون</option>${S.staff.map((t) => `<option value="${t.id}" ${t.id === s.team_id ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></label>
     <label>الترتيب في القائمة<input name="sort" inputmode="numeric" class="num" value="${esc(s.sort)}"></label>
     <label class="check full"><input type="checkbox" name="active" ${s.active ? "checked" : ""}>القسم ظاهر للعملاء</label>`,
@@ -419,7 +464,15 @@ function editSection(s) {
       const slots = String(f.slots).split(/[\s,،]+/).map((t) => t.trim()).filter(Boolean).map((t) => (/^\d:\d\d$/.test(t) ? "0" + t : t));
       const bad = slots.find((t) => !/^([01]\d|2[0-3]):[0-5]\d$/.test(t));
       if (bad) return { ok: false, error: `الوقت «${bad}» غير صحيح. اكتبه مثل 08:00 أو 15:30.` };
-      const r = await api("sections.save", { section: { ...f, days: (f.days || []).map(Number), slots } });
+      const day_slots = {};
+      for (let i = 0; i < 7; i++) {
+        const ts = String(f["ds" + i] || "").split(/[\s,،]+/).map((t) => t.trim()).filter(Boolean).map((t) => (/^\d:\d\d$/.test(t) ? "0" + t : t));
+        const wrong = ts.find((t) => !/^([01]\d|2[0-3]):[0-5]\d$/.test(t));
+        if (wrong) return { ok: false, error: `الوقت «${wrong}» في ${DAYS[i]} غير صحيح. اكتبه مثل 14:00.` };
+        if (ts.length) day_slots[i] = ts;
+        delete f["ds" + i];
+      }
+      const r = await api("sections.save", { section: { ...f, days: (f.days || []).map(Number), slots, day_slots } });
       if (r.ok) { toast("تم الحفظ"); reload(); }
       return r;
     });
