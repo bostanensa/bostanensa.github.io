@@ -374,6 +374,7 @@ function editVisit(x, preset) {
   const body = `
     <label>جوال العميل<input name="phone" inputmode="tel" class="num" value="${esc(localPhone(x.phone))}" placeholder="05XXXXXXXX"></label>
     <label>اسم العميل<input name="customer" value="${esc(x.customer || "")}"></label>
+    <div class="full hint" id="custInfo" hidden></div>
     <label>القسم<select name="sectionId">${secOpts}</select></label>
     <label>المنتج<select name="productId"></select></label>
     <label>التاريخ<input name="date" type="date" value="${esc(x.date)}"></label>
@@ -387,9 +388,15 @@ function editVisit(x, preset) {
     <label class="full">ملاحظات للفريق<textarea name="siteNotes">${esc(x.siteNotes || "")}</textarea></label>
     ${isNew ? `<label class="check full" id="subBox" hidden><input type="checkbox" name="useSubscription"><span id="subText"></span></label>` : ""}
     ${!isNew ? `<label>الحالة<select name="status">${Object.entries(STATUS).map(([k, t]) => `<option value="${k}" ${k === x.status ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-      <label class="check" style="align-self:end"><input type="checkbox" name="paid" ${x.paid ? "checked" : ""}>تم الدفع</label>` : `<label class="check full"><input type="checkbox" name="paid">تم الدفع مسبقاً</label>`}
+      <label class="check" style="align-self:end"><input type="checkbox" name="paid" ${x.paid ? "checked" : ""}>تم الدفع</label>` : `<label class="check full"><input type="checkbox" name="paid">تم الدفع مسبقاً</label>
+      <label class="check full"><input type="checkbox" name="notify" checked>إرسال تأكيد الموعد للعميل على الواتساب</label>`}
     ${x.crewNote ? `<div class="full card" style="margin:0"><div class="meta">ملاحظة الفريق${x.photos ? ` (${x.photos} صورة)` : ""}</div>${esc(x.crewNote).replace(/\n/g, "<br>")}</div>` : ""}`;
-  const d = openDlg(isNew ? "طلب جديد" : `طلب #${x.no}`, body, `<button class="btn" value="save">حفظ</button>${!isNew && x.status !== "cancelled" ? `<button class="btn danger" value="cancel">إلغاء الطلب</button>` : ""}`, async (f, action) => {
+  const d = openDlg(isNew ? "طلب جديد" : `طلب #${x.no}`, body, `<button class="btn" value="save">حفظ</button>${!isNew && x.status === "scheduled" && x.date && x.time ? `<button class="btn quiet" value="notify">إرسال التأكيد للعميل</button>` : ""}${!isNew && x.status !== "cancelled" ? `<button class="btn danger" value="cancel">إلغاء الطلب</button>` : ""}`, async (f, action) => {
+    if (action === "notify") {
+      const r = await api("visits.notify", { id: x.id });
+      if (r.ok) toast("أُرسل تأكيد الموعد للعميل");
+      return r.ok ? "stay" : r;
+    }
     if (action === "cancel") {
       if (!confirm("إلغاء هذا الطلب؟")) return "stay";
       const r = await api("visits.status", { id: x.id, status: "cancelled" });
@@ -398,7 +405,11 @@ function editVisit(x, preset) {
     }
     const p = S.products.find((q) => q.id === f.productId);
     const r = await api("visits.save", { visit: { ...f, id: x.id, service: p ? p.name_ar : x.service || "" } });
-    if (r.ok) { toast("تم الحفظ"); render(); }
+    if (r.ok) {
+      render();
+      if (r.notify && !r.notify.sent) { alert("تم حفظ الطلب، لكن تأكيد الموعد لم يُرسل للعميل.\n" + r.notify.why); }
+      else toast(r.notify?.sent ? "تم الحفظ، وأُرسل التأكيد للعميل" : "تم الحفظ");
+    }
     return r;
   });
   const f = $("form", d);
@@ -419,8 +430,18 @@ function editVisit(x, preset) {
     const box = $("#subBox");
     if (!box) return;
     const r = await api("customers.find", { phone: f.phone.value, sectionId: f.sectionId.value });
-    if (r.customer && !f.customer.value) f.customer.value = r.customer.name;
+    const named = r.customer && /\p{L}/u.test(r.customer.name || "");
+    if (named && !f.customer.value) f.customer.value = r.customer.name;
     if (r.customer && !f.district.value) f.district.value = r.customer.district || "";
+    if (r.customer && f.map && !f.map.value) f.map.value = r.customer.map_url || "";
+    const info = $("#custInfo");
+    if (info) {
+      const digits = f.phone.value.replace(/\D/g, "");
+      info.hidden = digits.length < 9;
+      info.innerHTML = r.customer
+        ? `<b>${esc(r.customer.code || "")}</b> · ${esc(named ? r.customer.name : "بدون اسم مسجل")}${r.customer.district ? " · " + esc(r.customer.district) : ""}<br>${r.sub ? `اشتراك ${PLAN[r.sub.plan]}: المتبقي ${r.sub.visits_total - r.sub.visits_used} من ${r.sub.visits_total}` : "لا يوجد اشتراك ساري برصيد في هذا القسم"}${r.customer.note ? "<br>" + esc(r.customer.note) : ""}`
+        : "رقم جديد، غير مسجل في العملاء.";
+    }
     if (r.sub) { box.hidden = false; f.useSubscription.checked = true; $("#subText").textContent = `خصم من اشتراك ${PLAN[r.sub.plan]} (المتبقي ${r.sub.visits_total - r.sub.visits_used} من ${r.sub.visits_total})`; }
     else { box.hidden = true; f.useSubscription.checked = false; }
   };
@@ -429,6 +450,10 @@ function editVisit(x, preset) {
   f.productId.onchange = () => { const p = S.products.find((q) => q.id === f.productId.value); if (p && isNew) f.price.value = p.price; };
   f.date.onchange = loadSlots;
   f.phone.onchange = checkSub;
+  // look the customer up as soon as the number is complete, without waiting to leave the field
+  let seek = 0;
+  f.phone.oninput = () => { clearTimeout(seek); if (f.phone.value.replace(/\D/g, "").length >= 9) seek = setTimeout(checkSub, 400); };
+  if (!isNew || f.phone.value) checkSub();
   $("#slots").onclick = (e) => { const b = e.target.closest("[data-t]"); if (b) { f.time.value = b.dataset.t; loadSlots(); } };
 }
 
