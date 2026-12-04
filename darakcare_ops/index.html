@@ -100,6 +100,24 @@ label textarea{min-height:72px;resize:vertical}
 .slots button{border:1px solid var(--line);background:var(--paper);border-radius:8px;padding:6px 12px}
 .slots button[aria-pressed=true]{background:var(--green);color:#fff;border-color:var(--green)}
 .slots button:disabled{text-decoration:line-through;opacity:.45}
+.week{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.week b{font-weight:500;margin-inline:auto;font-size:15px}
+.cday{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin-bottom:10px}
+.cday.closed{background:none;border-style:dashed;color:var(--muted)}
+.cday h4{margin:0 0 8px;font-size:15px;font-weight:600;display:flex;gap:8px;align-items:baseline}
+.cday h4 small{font-weight:400;color:var(--muted);font-size:13px}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.slot{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--paper);text-align:start;display:flex;flex-direction:column;gap:2px;min-height:58px}
+.slot .t{font-weight:600}
+.slot.free{border-color:var(--green-2);color:var(--green)}
+.slot.free span{font-size:13.5px}
+.slot.free:hover{background:var(--leaf)}
+.slot.taken{background:var(--leaf);border-color:var(--leaf)}
+.slot.taken.wait{background:var(--warn-soft);border-color:var(--warn-soft)}
+.slot.taken span{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.slot.past{opacity:.45}
+.cother{margin-top:8px;font-size:13.5px;color:var(--muted)}
+.cother button{background:none;border:0;padding:0;color:var(--green);text-decoration:underline}
 #toast{position:fixed;inset-inline:0;bottom:18px;display:flex;justify-content:center;pointer-events:none;z-index:20}
 #toast div{background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;font-size:15px}
 .gate{max-width:440px;margin:12vh auto;padding:0 20px;text-align:center}
@@ -119,7 +137,7 @@ label textarea{min-height:72px;resize:vertical}
 const API = "https://cpnrvasipnjylkbfftjg.supabase.co/functions/v1/api";
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const S = { tab: "orders", scope: "open", sections: [], products: [], staff: [], members: [], visits: [], subs: [] };
+const S = { tab: "cal", calSec: "", calFrom: "", scope: "open", sections: [], products: [], staff: [], members: [], visits: [], subs: [] };
 const STATUS = { new: "جديد", awaiting_payment: "بانتظار الدفع", scheduled: "مجدول", onway: "في الطريق", arrived: "وصل الفريق", done: "منتهي", cancelled: "ملغي" };
 const PLAN = { garden: "العناية بالحديقة", pest: "مكافحة الآفات" };
 const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
@@ -205,7 +223,7 @@ function openDlg(title, body, foot, onSubmit) {
 }
 
 // ---------- shell ----------
-const TABS = [["orders", "الطلبات"], ["sections", "الأقسام والمواعيد"], ["products", "المنتجات"], ["subs", "المشتركون"], ["team", "الفريق"]];
+const TABS = [["cal", "الحجز والتقويم"], ["orders", "الطلبات"], ["sections", "الأقسام والمواعيد"], ["products", "المنتجات"], ["subs", "المشتركون"], ["team", "الفريق"]];
 function shell() {
   $("#app").innerHTML = `<header class="top"><div class="brand"><b>دارك</b><span>لراحة بالك وأكثر</span><i>منصة العمليات</i></div>
     <nav class="tabs" role="tablist">${TABS.map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${t}</button>`).join("")}</nav></header><main id="view"></main>`;
@@ -223,7 +241,63 @@ async function reload() {
   if (r.ok) Object.assign(S, { sections: r.sections, products: r.products, staff: r.staff, members: r.members });
   render();
 }
-function render() { ({ orders: viewOrders, sections: viewSections, products: viewProducts, subs: viewSubs, team: viewTeam })[S.tab](); }
+function render() { ({ cal: viewCal, orders: viewOrders, sections: viewSections, products: viewProducts, subs: viewSubs, team: viewTeam })[S.tab](); }
+
+// ---------- booking calendar ----------
+const addDays = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 86400000).toISOString().slice(0, 10);
+async function viewCal() {
+  const v = $("#view");
+  const secs = S.sections.filter((s) => s.active && s.has_slots);
+  if (!secs.find((s) => s.id === S.calSec)) S.calSec = secs[0]?.id || "";
+  if (!S.calFrom) S.calFrom = today();
+  const sec = secOf(S.calSec);
+  const from = S.calFrom, to = addDays(from, 6);
+  v.innerHTML = `<div class="bar"><h2>الحجز والتقويم</h2><button class="btn" id="add">حجز جديد</button></div>
+    <div class="chips" style="margin-bottom:12px">${secs.map((s) => `<button class="chip" data-sec="${s.id}" aria-pressed="${s.id === S.calSec}">${esc((s.emoji || "") + " " + s.name_ar)}</button>`).join("")}</div>
+    <div class="week"><button class="btn quiet" data-go="-7" ${from <= today() ? "disabled" : ""}>السابق</button><b>${esc(dayLabel(from))} إلى ${esc(dayLabel(to))}</b><button class="btn quiet" data-go="7">التالي</button></div>
+    <div id="cal"><div class="empty">جاري التحميل…</div></div>`;
+  v.onclick = (e) => {
+    const c = e.target.closest("[data-sec]");
+    if (c) { S.calSec = c.dataset.sec; return viewCal(); }
+    const g = e.target.closest("[data-go]");
+    if (g) { const n = addDays(S.calFrom, Number(g.dataset.go)); S.calFrom = n < today() ? today() : n; return viewCal(); }
+    const b = e.target.closest("[data-visit]");
+    if (b) return editVisit(S.visits.find((x) => x.id === b.dataset.visit));
+    const f = e.target.closest("[data-free]");
+    if (f) { const [d, t] = f.dataset.free.split("|"); return editVisit(null, { sectionId: S.calSec, date: d, time: t, staffId: sec?.team_id || "", price: 0, qty: 1, status: "" }); }
+    if (e.target.id === "add") return editVisit(null, { sectionId: S.calSec, date: "", time: "", price: 0, qty: 1, status: "" });
+    if (e.target.id === "toSec") { S.tab = "sections"; shell(); render(); }
+  };
+  if (!sec) return ($("#cal").innerHTML = `<div class="list"><div class="empty"><b>لا يوجد قسم له مواعيد</b>فعّل المواعيد لقسم واحد على الأقل.<br><button class="btn ghost" id="toSec" style="margin-top:10px">فتح الأقسام والمواعيد</button></div></div>`);
+  const r = await api("visits.list", { from, to });
+  if (!r.ok) return ($("#cal").innerHTML = `<div class="empty">${esc(r.error)}</div>`);
+  S.visits = r.visits;
+  const live = r.visits.filter((x) => x.status !== "cancelled" && x.date);
+  const slots = (sec.slots || []).map((x) => (typeof x === "string" ? x : x?.t)).filter(Boolean).sort();
+  const now = new Date(Date.now() + 3 * 3600000).toISOString().slice(11, 16);
+  let html = "";
+  if (!slots.length || !(sec.days || []).length) html += `<div class="list" style="margin-bottom:10px"><div class="empty"><b>قسم ${esc(sec.name_ar)} بدون أيام أو أوقات</b>حدد أيام العمل وأوقات الزيارات حتى تظهر المواعيد المتاحة هنا وللعميل في الواتساب.<br><button class="btn ghost" id="toSec" style="margin-top:10px">فتح الأقسام والمواعيد</button></div></div>`;
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(from, i), dow = new Date(d + "T12:00:00Z").getUTCDay();
+    const open = (sec.days || []).includes(dow) && slots.length;
+    const dayV = live.filter((x) => x.date === d);
+    // a time is taken when the section's team already has a visit then (any section), or this section has one
+    const at = (t) => dayV.find((x) => x.time === t && (sec.team_id ? x.staffId === sec.team_id : x.sectionId === sec.id));
+    const shown = new Set();
+    const tiles = open ? slots.map((t) => {
+      const x = at(t);
+      if (x) { shown.add(x.id); const w = x.status === "awaiting_payment" || x.status === "new"; return `<button class="slot taken ${w ? "wait" : ""}" data-visit="${x.id}"><b class="t">${time12(t)}</b><span>${esc(x.customer)} · ${STATUS[x.status]}</span></button>`; }
+      const past = d === today() && t <= now;
+      return past ? `<div class="slot past"><b class="t">${time12(t)}</b><span>انتهى وقته</span></div>` : `<button class="slot free" data-free="${d}|${t}"><b class="t">${time12(t)}</b><span>متاح، اضغط للحجز</span></button>`;
+    }).join("") : "";
+    const rest = dayV.filter((x) => !shown.has(x.id));
+    const free = open ? slots.filter((t) => !at(t) && !(d === today() && t <= now)).length : 0;
+    html += `<div class="cday ${open || rest.length ? "" : "closed"}"><h4>${esc(dayLabel(d))}<small>${open ? (free ? `${free} متاح` : "مكتمل") : "لا مواعيد لهذا القسم"}</small></h4>
+      ${open ? `<div class="cgrid">${tiles}</div>` : ""}
+      ${rest.length ? `<div class="cother">حجوزات أخرى في اليوم: ${rest.map((x) => `<button data-visit="${x.id}">${time12(x.time)} ${esc(x.customer)}${secOf(x.sectionId) ? " (" + esc(secOf(x.sectionId).name_ar) + ")" : ""}</button>`).join("، ")}</div>` : ""}</div>`;
+  }
+  $("#cal").innerHTML = html;
+}
 
 // ---------- orders ----------
 async function viewOrders() {
@@ -250,9 +324,9 @@ function rowVisit(x) {
   return `<button class="row" data-visit="${x.id}"><span class="t">${esc(time12(x.time))}</span><span class="who">${esc(x.customer)} <span class="num" style="color:var(--muted);font-weight:400">#${x.no}</span></span>
     <span class="end">${pillOf(x)}${pay}</span><span class="sub">${s ? esc((s.emoji || "") + " " + s.name_ar) : "بدون قسم"}${x.service ? " · " + esc(x.service) : ""}${x.district ? " · " + esc(x.district) : ""}${!x.noteSeen ? " · ملاحظة جديدة من الفريق" : ""}</span></button>`;
 }
-function editVisit(x) {
+function editVisit(x, preset) {
   const isNew = !x;
-  x = x || { sectionId: S.sections.find((s) => s.active && s.has_slots)?.id || "", date: "", time: "", price: 0, qty: 1, status: "" };
+  x = x || preset || { sectionId: S.sections.find((s) => s.active && s.has_slots)?.id || "", date: "", time: "", price: 0, qty: 1, status: "" };
   const secOpts = S.sections.filter((s) => s.active || s.id === x.sectionId).map((s) => `<option value="${s.id}" ${s.id === x.sectionId ? "selected" : ""}>${esc(s.name_ar)}</option>`).join("");
   const body = `
     <label>جوال العميل<input name="phone" inputmode="tel" class="num" value="${esc(localPhone(x.phone))}" placeholder="05XXXXXXXX"></label>
@@ -276,12 +350,12 @@ function editVisit(x) {
     if (action === "cancel") {
       if (!confirm("إلغاء هذا الطلب؟")) return "stay";
       const r = await api("visits.status", { id: x.id, status: "cancelled" });
-      if (r.ok) { toast("تم إلغاء الطلب"); viewOrders(); }
+      if (r.ok) { toast("تم إلغاء الطلب"); render(); }
       return r;
     }
     const p = S.products.find((q) => q.id === f.productId);
     const r = await api("visits.save", { visit: { ...f, id: x.id, service: p ? p.name_ar : x.service || "" } });
-    if (r.ok) { toast("تم الحفظ"); viewOrders(); }
+    if (r.ok) { toast("تم الحفظ"); render(); }
     return r;
   });
   const f = $("form", d);
