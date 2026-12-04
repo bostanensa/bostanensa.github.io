@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0F3D2E">
+<title>دارك | منصة العمليات</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --green:#0F3D2E; --green-2:#1C5743; --leaf:#E7F0EA; --gold:#B8923A; --gold-soft:#F6EFDD;
+  --paper:#FFFFFF; --mist:#F4F7F5; --ink:#14211B; --muted:#5C6B63; --line:#DCE5DF;
+  --danger:#A3261C; --danger-soft:#FBEAE8; --warn:#8A5A00; --warn-soft:#FFF3D6;
+  --r:10px;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--mist);color:var(--ink);font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;font-size:16px;line-height:1.6}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+td .num{white-space:nowrap}
+
+header.top{background:var(--green);color:#fff;padding:14px 20px 0;position:sticky;top:0;z-index:5}
+.brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.brand b{font-size:26px;font-weight:600;letter-spacing:0}
+.brand span{color:#E3C77E;font-size:14px}
+.brand i{margin-inline-start:auto;font-style:normal;font-size:13px;color:#BFD3C8}
+nav.tabs{display:flex;gap:4px;margin-top:10px;overflow-x:auto;scrollbar-width:none}
+nav.tabs::-webkit-scrollbar{display:none}
+nav.tabs button{background:none;border:0;color:#CFE0D6;padding:10px 14px;border-bottom:3px solid transparent;white-space:nowrap;font-weight:500}
+nav.tabs button[aria-selected=true]{color:#fff;border-bottom-color:var(--gold)}
+
+main{max-width:980px;margin:0 auto;padding:18px 16px 80px}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.bar h2{font-size:20px;font-weight:600;margin:0;margin-inline-end:auto}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:6px 14px;font-size:14px}
+.chip[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
+.btn{border:1px solid var(--green);background:var(--green);color:#fff;border-radius:var(--r);padding:9px 16px;font-weight:500}
+.btn.ghost{background:var(--paper);color:var(--green)}
+.btn.quiet{border-color:var(--line);background:var(--paper);color:var(--ink)}
+.btn.danger{border-color:var(--danger);background:var(--paper);color:var(--danger)}
+.btn:disabled{opacity:.5;cursor:default}
+
+.day{font-size:14px;color:var(--muted);margin:18px 0 6px;font-weight:500}
+.list{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.row{display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);width:100%;text-align:start;background:none;border-inline:0;border-top:0}
+.row:last-child{border-bottom:0}
+.row:hover{background:var(--mist)}
+.row .t{font-weight:600;min-width:52px}
+.row .who{font-weight:500}
+.row .sub{grid-column:2;color:var(--muted);font-size:14px}
+.row .end{grid-row:1 / span 2;grid-column:3;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.pill{font-size:12.5px;border-radius:999px;padding:2px 10px;background:var(--leaf);color:var(--green);white-space:nowrap}
+.pill.wait{background:var(--warn-soft);color:var(--warn)}
+.pill.off{background:#ECEFED;color:var(--muted)}
+.pill.bad{background:var(--danger-soft);color:var(--danger)}
+.pill.gold{background:var(--gold-soft);color:#6E5417}
+.empty{padding:28px 16px;text-align:center;color:var(--muted)}
+.empty b{display:block;color:var(--ink);font-weight:600;margin-bottom:4px}
+
+.card{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;margin-bottom:12px}
+.card h3{margin:0 0 2px;font-size:17px;font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.card h3 small{font-weight:400;color:var(--muted);font-size:13.5px}
+.card .meta{color:var(--muted);font-size:14px}
+.card .acts{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:start;font-weight:500;color:var(--muted);font-size:13.5px;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+.scroll{overflow-x:auto}
+.meter{height:6px;background:var(--leaf);border-radius:3px;min-width:70px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--green)}
+
+dialog{border:0;border-radius:14px;padding:0;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);color:var(--ink)}
+dialog::backdrop{background:rgba(15,61,46,.45)}
+dialog form{display:flex;flex-direction:column;max-height:calc(100dvh - 24px)}
+dialog h3{margin:0;padding:16px 18px;font-size:18px;font-weight:600;border-bottom:1px solid var(--line)}
+.body{padding:16px 18px;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.body .full{grid-column:1 / -1}
+label{display:block;font-size:14px;color:var(--muted)}
+label input,label select,label textarea{display:block;width:100%;margin-top:4px;border:1px solid var(--line);border-radius:8px;padding:9px 10px;background:var(--paper);color:var(--ink)}
+label textarea{min-height:72px;resize:vertical}
+.check{display:flex;gap:8px;align-items:center;color:var(--ink)}
+.check input{width:18px;height:18px;margin:0}
+.days{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.days label{color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 10px;display:flex;gap:6px;align-items:center}
+.days input{width:16px;height:16px;margin:0}
+.hint{font-size:13.5px;color:var(--muted)}
+.err{color:var(--danger);font-size:14px;min-height:1.3em}
+.foot{display:flex;gap:8px;padding:12px 18px;border-top:1px solid var(--line);flex-wrap:wrap}
+.foot .sp{margin-inline-start:auto}
+.slots{display:flex;gap:6px;flex-wrap:wrap}
+.slots button{border:1px solid var(--line);background:var(--paper);border-radius:8px;padding:6px 12px}
+.slots button[aria-pressed=true]{background:var(--green);color:#fff;border-color:var(--green)}
+.slots button:disabled{text-decoration:line-through;opacity:.45}
+#toast{position:fixed;inset-inline:0;bottom:18px;display:flex;justify-content:center;pointer-events:none;z-index:20}
+#toast div{background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;font-size:15px}
+.gate{max-width:440px;margin:12vh auto;padding:0 20px;text-align:center}
+.gate b{font-size:40px;color:var(--green);font-weight:600;display:block}
+.gate span{color:var(--gold)}
+.gate p{color:var(--muted)}
+@media (max-width:560px){.body{grid-template-columns:1fr}.row .t{min-width:46px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" aria-live="polite"></div>
+<dialog id="dlg"></dialog>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+<script>
+"use strict";
+const API = "https://cpnrvasipnjylkbfftjg.supabase.co/functions/v1/api";
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const S = { tab: "orders", scope: "open", sections: [], products: [], staff: [], members: [], visits: [], subs: [] };
+const STATUS = { new: "جديد", awaiting_payment: "بانتظار الدفع", scheduled: "مجدول", onway: "في الطريق", arrived: "وصل الفريق", done: "منتهي", cancelled: "ملغي" };
+const PLAN = { garden: "العناية بالحديقة", pest: "مكافحة الآفات" };
+const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+const LANG = { ar: "عربي", ur: "أردو", en: "إنجليزي" };
+
+// ---------- session ----------
+let token = "";
+try {
+  const m = location.hash.match(/t=([0-9a-f]{64})/);
+  if (m) { localStorage.setItem("darak_ops_t", m[1]); history.replaceState(null, "", location.pathname); }
+  token = localStorage.getItem("darak_ops_t") || "";
+} catch { const m = location.hash.match(/t=([0-9a-f]{64})/); token = m ? m[1] : ""; }
+
+async function api(op, args = {}) {
+  let r;
+  try {
+    r = await fetch(API, { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + token }, body: JSON.stringify({ op, ...args }) });
+  } catch { return { ok: false, error: "تعذر الاتصال. تحقق من الإنترنت وحاول مرة ثانية." }; }
+  if (r.status === 401) { gate(true); return { ok: false, error: "انتهت الجلسة" }; }
+  return r.json().catch(() => ({ ok: false, error: "رد غير مفهوم من الخادم" }));
+}
+function toast(t) {
+  const el = $("#toast");
+  el.innerHTML = `<div>${esc(t)}</div>`;
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => (el.innerHTML = ""), 2600);
+}
+function gate(expired) {
+  try { if (expired) localStorage.removeItem("darak_ops_t"); } catch {}
+  $("#app").innerHTML = `<div class="gate"><b>دارك</b><span>لراحة بالك وأكثر</span>
+    <p>${expired ? "انتهت صلاحية رابط الدخول." : "هذه منصة عمليات دارك، والدخول برابط خاص."}</p>
+    <p>افتح <span class="num">@darakcare_bot</span> في تلقرام وأرسل <span class="num">/panel</span> ثم اضغط «فتح المنصة».</p></div>`;
+}
+
+// ---------- helpers ----------
+const today = () => new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
+const secOf = (id) => S.sections.find((s) => s.id === id);
+const teamOf = (id) => S.staff.find((s) => s.id === id);
+const localPhone = (p) => (String(p || "").startsWith("966") ? "0" + String(p).slice(3) : String(p || ""));
+const money = (n) => `${Number(n || 0).toLocaleString("en-US")} ر.س`;
+function dayLabel(d) {
+  if (!d) return "بدون موعد";
+  const t = today();
+  const diff = Math.round((Date.parse(d) - Date.parse(t)) / 86400000);
+  const name = DAYS[new Date(d + "T12:00:00Z").getUTCDay()];
+  const pre = diff === 0 ? "اليوم، " : diff === 1 ? "بكرة، " : diff === -1 ? "أمس، " : "";
+  return `${pre}${name} ${d.slice(8)}/${d.slice(5, 7)}`;
+}
+function time12(t) {
+  if (!t) return "—";
+  const [h, m] = t.split(":").map(Number);
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "ص" : "م"}`;
+}
+const pillOf = (v) => {
+  const c = v.status === "awaiting_payment" || v.status === "new" ? "wait" : v.status === "cancelled" ? "bad" : v.status === "done" ? "off" : "";
+  return `<span class="pill ${c}">${STATUS[v.status] || v.status}</span>`;
+};
+function formData(form) {
+  const o = {};
+  for (const el of form.elements) {
+    if (!el.name) continue;
+    if (el.type === "checkbox") { if (el.dataset.multi) (o[el.name] ||= []), el.checked && o[el.name].push(el.value); else o[el.name] = el.checked; }
+    else o[el.name] = el.value;
+  }
+  return o;
+}
+function openDlg(title, body, foot, onSubmit) {
+  const d = $("#dlg");
+  d.innerHTML = `<form method="dialog"><h3>${esc(title)}</h3><div class="body">${body}<p class="err full" role="alert"></p></div><div class="foot">${foot}<button class="btn quiet sp" value="close" type="button" data-close>إغلاق</button></div></form>`;
+  const form = $("form", d);
+  $("[data-close]", d).onclick = () => d.close();
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = e.submitter;
+    if (btn) btn.disabled = true;
+    const r = await onSubmit(formData(form), btn?.value);
+    if (btn) btn.disabled = false;
+    if (r && r.ok === false) $(".err", d).textContent = r.error || "تعذر الحفظ";
+    else if (r !== "stay") d.close();
+  };
+  d.showModal();
+  return d;
+}
+
+// ---------- shell ----------
+const TABS = [["orders", "الطلبات"], ["sections", "الأقسام والمواعيد"], ["products", "المنتجات"], ["subs", "المشتركون"], ["team", "الفريق"]];
+function shell() {
+  $("#app").innerHTML = `<header class="top"><div class="brand"><b>دارك</b><span>لراحة بالك وأكثر</span><i>منصة العمليات</i></div>
+    <nav class="tabs" role="tablist">${TABS.map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${t}</button>`).join("")}</nav></header><main id="view"></main>`;
+  $("nav.tabs").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) { S.tab = b.dataset.tab; shell(); render(); } };
+}
+async function boot() {
+  if (!token) return gate(false);
+  const r = await api("boot");
+  if (!r.ok) return r.error === "انتهت الجلسة" ? null : ($("#app").innerHTML = `<div class="gate"><b>دارك</b><p>${esc(r.error)}</p><button class="btn" onclick="location.reload()">إعادة المحاولة</button></div>`);
+  Object.assign(S, { sections: r.sections, products: r.products, staff: r.staff, members: r.members });
+  shell();
+  render();
+}
+async function reload() {
+  const r = await api("boot");
+  if (r.ok) Object.assign(S, { sections: r.sections, products: r.products, staff: r.staff, members: r.members });
+  render();
+}
+function render() { ({ orders: viewOrders, sections: viewSections, products: viewProducts, subs: viewSubs, team: viewTeam })[S.tab](); }
+
+// ---------- orders ----------
+async function viewOrders() {
+  const v = $("#view");
+  v.innerHTML = `<div class="bar"><h2>الطلبات</h2><div class="chips">${[["open", "المفتوحة"], ["closed", "المنتهية والملغاة"]].map(([k, t]) => `<button class="chip" data-scope="${k}" aria-pressed="${S.scope === k}">${t}</button>`).join("")}</div><button class="btn" id="add">طلب جديد</button></div><div id="list"><div class="empty">جاري التحميل…</div></div>`;
+  v.onclick = (e) => {
+    const c = e.target.closest("[data-scope]");
+    if (c) { S.scope = c.dataset.scope; return viewOrders(); }
+    const r = e.target.closest("[data-visit]");
+    if (r) return editVisit(S.visits.find((x) => x.id === r.dataset.visit));
+    if (e.target.id === "add") return editVisit(null);
+  };
+  const r = await api("visits.list", { scope: S.scope });
+  if (!r.ok) return ($("#list").innerHTML = `<div class="empty">${esc(r.error)}</div>`);
+  S.visits = r.visits;
+  if (!r.visits.length) return ($("#list").innerHTML = `<div class="list"><div class="empty"><b>${S.scope === "open" ? "لا توجد طلبات مفتوحة" : "لا توجد طلبات منتهية"}</b>${S.scope === "open" ? "الطلب الجديد من الواتساب يظهر هنا، أو أضف طلباً يدوياً من «طلب جديد»." : ""}</div></div>`);
+  const groups = new Map();
+  for (const x of r.visits) { const k = S.scope === "open" ? x.date : x.updated.slice(0, 10); (groups.get(k) || groups.set(k, []).get(k)).push(x); }
+  $("#list").innerHTML = [...groups].map(([d, xs]) => `<div class="day">${esc(dayLabel(d))}</div><div class="list">${xs.map(rowVisit).join("")}</div>`).join("");
+}
+function rowVisit(x) {
+  const s = secOf(x.sectionId);
+  const pay = x.subscriptionId ? `<span class="pill gold">اشتراك</span>` : x.paid ? `<span class="pill">مدفوع</span>` : x.price ? `<span class="pill wait">غير مدفوع</span>` : "";
+  return `<button class="row" data-visit="${x.id}"><span class="t">${esc(time12(x.time))}</span><span class="who">${esc(x.customer)} <span class="num" style="color:var(--muted);font-weight:400">#${x.no}</span></span>
+    <span class="end">${pillOf(x)}${pay}</span><span class="sub">${s ? esc((s.emoji || "") + " " + s.name_ar) : "بدون قسم"}${x.service ? " · " + esc(x.service) : ""}${x.district ? " · " + esc(x.district) : ""}${!x.noteSeen ? " · ملاحظة جديدة من الفريق" : ""}</span></button>`;
+}
+function editVisit(x) {
+  const isNew = !x;
+  x = x || { sectionId: S.sections.find((s) => s.active && s.has_slots)?.id || "", date: "", time: "", price: 0, qty: 1, status: "" };
+  const secOpts = S.sections.filter((s) => s.active || s.id === x.sectionId).map((s) => `<option value="${s.id}" ${s.id === x.sectionId ? "selected" : ""}>${esc(s.name_ar)}</option>`).join("");
+  const body = `
+    <label>جوال العميل<input name="phone" inputmode="tel" class="num" value="${esc(localPhone(x.phone))}" placeholder="05XXXXXXXX"></label>
+    <label>اسم العميل<input name="customer" value="${esc(x.customer || "")}"></label>
+    <label>القسم<select name="sectionId">${secOpts}</select></label>
+    <label>المنتج<select name="productId"></select></label>
+    <label>التاريخ<input name="date" type="date" value="${esc(x.date)}"></label>
+    <label>الوقت<input name="time" type="time" step="900" value="${esc(x.time)}"></label>
+    <div class="full"><div class="hint" id="slotHint">اختر التاريخ لعرض مواعيد القسم.</div><div class="slots" id="slots"></div></div>
+    <label>السعر<input name="price" inputmode="decimal" class="num" value="${esc(x.price ?? 0)}"></label>
+    <label>الفريق<select name="staffId"><option value="">بدون</option>${S.staff.filter((t) => t.active).map((t) => `<option value="${t.id}" ${t.id === x.staffId ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></label>
+    <label>الحي أو العنوان<input name="district" value="${esc(x.district || "")}"></label>
+    <label>رابط الموقع<input name="map" class="num" value="${esc(x.map || "")}"></label>
+    <label class="full">ملاحظات العميل<textarea name="notes">${esc(x.notes || "")}</textarea></label>
+    <label class="full">ملاحظات للفريق<textarea name="siteNotes">${esc(x.siteNotes || "")}</textarea></label>
+    ${isNew ? `<label class="check full" id="subBox" hidden><input type="checkbox" name="useSubscription"><span id="subText"></span></label>` : ""}
+    ${!isNew ? `<label>الحالة<select name="status">${Object.entries(STATUS).map(([k, t]) => `<option value="${k}" ${k === x.status ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      <label class="check" style="align-self:end"><input type="checkbox" name="paid" ${x.paid ? "checked" : ""}>تم الدفع</label>` : `<label class="check full"><input type="checkbox" name="paid">تم الدفع مسبقاً</label>`}
+    ${x.crewNote ? `<div class="full card" style="margin:0"><div class="meta">ملاحظة الفريق${x.photos ? ` (${x.photos} صورة)` : ""}</div>${esc(x.crewNote).replace(/\n/g, "<br>")}</div>` : ""}`;
+  const d = openDlg(isNew ? "طلب جديد" : `طلب #${x.no}`, body, `<button class="btn" value="save">حفظ</button>${!isNew && x.status !== "cancelled" ? `<button class="btn danger" value="cancel">إلغاء الطلب</button>` : ""}`, async (f, action) => {
+    if (action === "cancel") {
+      if (!confirm("إلغاء هذا الطلب؟")) return "stay";
+      const r = await api("visits.status", { id: x.id, status: "cancelled" });
+      if (r.ok) { toast("تم إلغاء الطلب"); viewOrders(); }
+      return r;
+    }
+    const p = S.products.find((q) => q.id === f.productId);
+    const r = await api("visits.save", { visit: { ...f, id: x.id, service: p ? p.name_ar : x.service || "" } });
+    if (r.ok) { toast("تم الحفظ"); viewOrders(); }
+    return r;
+  });
+  const f = $("form", d);
+  const fillProducts = () => {
+    const list = S.products.filter((p) => p.section_id === f.sectionId.value && (p.active || p.id === x.productId));
+    f.productId.innerHTML = `<option value="">بدون</option>` + list.map((p) => `<option value="${p.id}" ${p.id === x.productId ? "selected" : ""}>${esc(p.name_ar)} (${money(p.price)})</option>`).join("");
+  };
+  const loadSlots = async () => {
+    const s = secOf(f.sectionId.value);
+    if (s?.team_id && !f.staffId.value) f.staffId.value = s.team_id;
+    if (!f.date.value || !s?.has_slots) { $("#slots").innerHTML = ""; $("#slotHint").textContent = s?.has_slots ? "اختر التاريخ لعرض مواعيد القسم." : "هذا القسم بدون مواعيد."; return; }
+    const r = await api("slots.free", { sectionId: s.id, date: f.date.value, exceptId: x.id });
+    if (!r.ok) return;
+    $("#slotHint").textContent = r.times.length ? "مواعيد القسم في هذا اليوم:" : "لا توجد مواعيد لهذا القسم في هذا اليوم. تقدر تكتب الوقت يدوياً.";
+    $("#slots").innerHTML = r.times.map((t) => `<button type="button" data-t="${t.t}" ${t.free ? "" : "disabled"} aria-pressed="${f.time.value === t.t}">${time12(t.t)}</button>`).join("");
+  };
+  const checkSub = async () => {
+    const box = $("#subBox");
+    if (!box) return;
+    const r = await api("customers.find", { phone: f.phone.value, sectionId: f.sectionId.value });
+    if (r.customer && !f.customer.value) f.customer.value = r.customer.name;
+    if (r.customer && !f.district.value) f.district.value = r.customer.district || "";
+    if (r.sub) { box.hidden = false; f.useSubscription.checked = true; $("#subText").textContent = `خصم من اشتراك ${PLAN[r.sub.plan]} (المتبقي ${r.sub.visits_total - r.sub.visits_used} من ${r.sub.visits_total})`; }
+    else { box.hidden = true; f.useSubscription.checked = false; }
+  };
+  fillProducts(); loadSlots();
+  f.sectionId.onchange = () => { fillProducts(); loadSlots(); checkSub(); };
+  f.productId.onchange = () => { const p = S.products.find((q) => q.id === f.productId.value); if (p && isNew) f.price.value = p.price; };
+  f.date.onchange = loadSlots;
+  f.phone.onchange = checkSub;
+  $("#slots").onclick = (e) => { const b = e.target.closest("[data-t]"); if (b) { f.time.value = b.dataset.t; loadSlots(); } };
+}
+
+// ---------- sections ----------
+function viewSections() {
+  $("#view").innerHTML = `<div class="bar"><h2>الأقسام والمواعيد</h2><button class="btn" id="add">قسم جديد</button></div>
+    <p class="hint">كل قسم له أيامه وأوقاته. الأقسام التي ينفذها نفس الفريق لا تُحجز في نفس الوقت مرتين.</p>` + S.sections.map((s) => `
+    <div class="card"><h3>${esc((s.emoji || "") + " " + s.name_ar)} ${s.active ? "" : `<span class="pill off">موقوف</span>`} <small>${S.products.filter((p) => p.section_id === s.id && p.active).length} منتج</small></h3>
+      <div class="meta">${s.has_slots ? `${(s.days || []).length ? (s.days || []).map((d) => DAYS[d]).join("، ") : "لم تحدد الأيام"}<br>${(s.slots || []).length ? (s.slots || []).map(time12).join("، ") : "لم تحدد الأوقات بعد"} · ${teamOf(s.team_id) ? esc(teamOf(s.team_id).name) : "بدون فريق"}` : "منتجات فقط، بدون مواعيد"}</div>
+      <div class="acts"><button class="btn ghost" data-sec="${s.id}">تعديل</button></div></div>`).join("");
+  $("#view").onclick = (e) => {
+    const b = e.target.closest("[data-sec]");
+    if (b) editSection(secOf(b.dataset.sec));
+    if (e.target.id === "add") editSection(null);
+  };
+}
+function editSection(s) {
+  const isNew = !s;
+  s = s || { id: "", name_ar: "", emoji: "", has_slots: true, days: [0, 1, 2, 3, 4, 6], slots: [], active: true, sort: S.sections.length + 1 };
+  openDlg(isNew ? "قسم جديد" : "تعديل القسم", `
+    <label>اسم القسم<input name="name_ar" required value="${esc(s.name_ar)}"></label>
+    <label>الرمز<input name="emoji" value="${esc(s.emoji || "")}" placeholder="🌿"></label>
+    ${isNew ? `<label class="full">المعرّف (حروف إنجليزية، لا يتغير بعد الحفظ)<input name="id" class="num" required pattern="[a-z0-9_]+" placeholder="cleaning"></label>` : `<input type="hidden" name="id" value="${esc(s.id)}">`}
+    <label class="check full"><input type="checkbox" name="has_slots" ${s.has_slots ? "checked" : ""}>القسم له مواعيد (الغِ العلامة لقسم منتجات فقط)</label>
+    <div class="full"><label>أيام العمل</label><div class="days">${DAYS.map((d, i) => `<label><input type="checkbox" name="days" data-multi="1" value="${i}" ${(s.days || []).includes(i) ? "checked" : ""}>${d}</label>`).join("")}</div></div>
+    <label class="full">أوقات بداية المواعيد (وقت في كل سطر، بصيغة ٢٤ ساعة مثل 08:00)<textarea name="slots" class="num" placeholder="08:00&#10;10:00&#10;13:00&#10;15:00">${esc((s.slots || []).join("\n"))}</textarea></label>
+    <label>الفريق المنفذ<select name="team_id"><option value="">بدون</option>${S.staff.map((t) => `<option value="${t.id}" ${t.id === s.team_id ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></label>
+    <label>الترتيب في القائمة<input name="sort" inputmode="numeric" class="num" value="${esc(s.sort)}"></label>
+    <label class="check full"><input type="checkbox" name="active" ${s.active ? "checked" : ""}>القسم ظاهر للعملاء</label>`,
+    `<button class="btn" value="save">حفظ</button>`, async (f) => {
+      const slots = String(f.slots).split(/[\s,،]+/).map((t) => t.trim()).filter(Boolean).map((t) => (/^\d:\d\d$/.test(t) ? "0" + t : t));
+      const bad = slots.find((t) => !/^([01]\d|2[0-3]):[0-5]\d$/.test(t));
+      if (bad) return { ok: false, error: `الوقت «${bad}» غير صحيح. اكتبه مثل 08:00 أو 15:30.` };
+      const r = await api("sections.save", { section: { ...f, days: (f.days || []).map(Number), slots } });
+      if (r.ok) { toast("تم الحفظ"); reload(); }
+      return r;
+    });
+}
+
+// ---------- products ----------
+function viewProducts() {
+  $("#view").innerHTML = `<div class="bar"><h2>المنتجات</h2><button class="btn" id="add">منتج جديد</button></div>
+    <p class="hint">البوت يعرض المنتجات الظاهرة فقط، بالسعر ورابط الدفع المكتوبين هنا.</p>` + S.sections.map((s) => {
+    const list = S.products.filter((p) => p.section_id === s.id);
+    return `<div class="day">${esc((s.emoji || "") + " " + s.name_ar)}</div><div class="list">${list.length ? list.map((p) => `<button class="row" data-prod="${p.id}"><span class="t num">${Number(p.price).toLocaleString("en-US")}</span><span class="who">${esc(p.name_ar)}</span>
+      <span class="end">${p.active ? "" : `<span class="pill off">موقوف</span>`}${p.subscribers_only ? `<span class="pill gold">للمشتركين</span>` : ""}</span><span class="sub">${p.price_from ? "يبدأ من · " : ""}${p.unit ? esc(p.unit) + " · " : ""}${p.needs_visit ? "له موعد" : "بدون موعد"}</span></button>`).join("") : `<div class="empty">لا توجد منتجات في هذا القسم</div>`}</div>`;
+  }).join("");
+  $("#view").onclick = (e) => {
+    const b = e.target.closest("[data-prod]");
+    if (b) editProduct(S.products.find((p) => p.id === b.dataset.prod));
+    if (e.target.id === "add") editProduct(null);
+  };
+}
+function editProduct(p) {
+  const isNew = !p;
+  p = p || { section_id: S.sections[0]?.id, name_ar: "", price: "", pay_url: "", needs_visit: true, active: true, sort: 99 };
+  openDlg(isNew ? "منتج جديد" : "تعديل المنتج", `
+    <input type="hidden" name="id" value="${esc(p.id || "")}">
+    <label class="full">اسم المنتج<input name="name_ar" required value="${esc(p.name_ar)}"></label>
+    <label>القسم<select name="section_id">${S.sections.map((s) => `<option value="${s.id}" ${s.id === p.section_id ? "selected" : ""}>${esc(s.name_ar)}</option>`).join("")}</select></label>
+    <label>السعر (ر.س)<input name="price" required inputmode="decimal" class="num" value="${esc(p.price)}"></label>
+    <label>الوحدة<input name="unit" value="${esc(p.unit || "")}" placeholder="للزيارة"></label>
+    <label>الترتيب<input name="sort" inputmode="numeric" class="num" value="${esc(p.sort)}"></label>
+    <label class="full">رابط الدفع في سلة<input name="pay_url" required class="num" value="${esc(p.pay_url)}" placeholder="https://salla.sa/homecarepro/..."></label>
+    <label class="full">وصف قصير يظهر للعميل<textarea name="blurb">${esc(p.blurb || "")}</textarea></label>
+    <label>يمنح اشتراكاً<select name="grants_plan"><option value="">لا</option>${Object.entries(PLAN).map(([k, t]) => `<option value="${k}" ${k === p.grants_plan ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+    <label>رقم المنتج في سلة<input name="salla_product_id" class="num" value="${esc(p.salla_product_id || "")}"></label>
+    <label class="check"><input type="checkbox" name="price_from" ${p.price_from ? "checked" : ""}>السعر «يبدأ من»</label>
+    <label class="check"><input type="checkbox" name="needs_visit" ${p.needs_visit ? "checked" : ""}>يحتاج موعد</label>
+    <label class="check"><input type="checkbox" name="subscribers_only" ${p.subscribers_only ? "checked" : ""}>للمشتركين فقط</label>
+    <label class="check"><input type="checkbox" name="active" ${p.active ? "checked" : ""}>ظاهر للعملاء</label>`,
+    `<button class="btn" value="save">حفظ</button>`, async (f) => {
+      const r = await api("products.save", { product: f });
+      if (r.ok) { toast("تم الحفظ"); reload(); }
+      return r;
+    });
+}
+
+// ---------- subscribers ----------
+async function viewSubs() {
+  const v = $("#view");
+  v.innerHTML = `<div class="bar"><h2>المشتركون</h2><button class="btn ghost" id="tpl">تحميل قالب Excel</button><label class="btn ghost" style="cursor:pointer">استيراد من Excel<input id="file" type="file" accept=".xlsx,.xls,.csv" hidden></label><button class="btn" id="add">مشترك جديد</button></div><div id="list"><div class="empty">جاري التحميل…</div></div>`;
+  v.onclick = (e) => {
+    const b = e.target.closest("[data-sub]");
+    if (b) editSub(S.subs.find((s) => s.id === b.dataset.sub));
+    if (e.target.id === "add") editSub(null);
+    if (e.target.id === "tpl") template();
+  };
+  $("#file").onchange = (e) => importFile(e.target.files[0]);
+  const r = await api("subs.list");
+  if (!r.ok) return ($("#list").innerHTML = `<div class="empty">${esc(r.error)}</div>`);
+  S.subs = r.subs;
+  if (!r.subs.length) return ($("#list").innerHTML = `<div class="list"><div class="empty"><b>لا يوجد مشتركون بعد</b>حمّل القالب، عبّئه من طلبات الباقات في سلة، ثم استورده. أو أضف مشتركاً واحداً يدوياً.</div></div>`);
+  const t = today();
+  $("#list").innerHTML = `<div class="list scroll"><table><thead><tr><th>العميل</th><th>الاشتراك</th><th>الرصيد</th><th>ينتهي</th><th></th></tr></thead><tbody>${r.subs.map((s) => {
+    const left = s.visits_total - s.visits_used, over = s.ends_on < t;
+    return `<tr><td>${esc(s.name)}<div class="hint num">${esc(localPhone(s.phone))}</div></td><td>${PLAN[s.plan]}</td>
+      <td><span class="num">${left}</span> من <span class="num">${s.visits_total}</span><div class="meter"><i style="width:${s.visits_total ? Math.round((left / s.visits_total) * 100) : 0}%"></i></div></td>
+      <td><span class="num">${esc(s.ends_on)}</span>${over ? ` <span class="pill bad">منتهي</span>` : !s.active ? ` <span class="pill off">موقوف</span>` : ""}</td>
+      <td><button class="btn quiet" data-sub="${s.id}">تعديل</button></td></tr>`;
+  }).join("")}</tbody></table></div>`;
+}
+function editSub(s) {
+  const isNew = !s, t = today();
+  s = s || { plan: "garden", starts_on: t, ends_on: (Number(t.slice(0, 4)) + 1) + t.slice(4), visits_total: 12, visits_used: 0, active: true };
+  const d = openDlg(isNew ? "مشترك جديد" : "تعديل الاشتراك", `
+    <input type="hidden" name="id" value="${esc(s.id || "")}">
+    <label>جوال العميل<input name="phone" required inputmode="tel" class="num" value="${esc(localPhone(s.phone))}" placeholder="05XXXXXXXX"></label>
+    <label>اسم العميل<input name="name" value="${esc(s.name || "")}"></label>
+    <label>نوع الاشتراك<select name="plan">${Object.entries(PLAN).map(([k, x]) => `<option value="${k}" ${k === s.plan ? "selected" : ""}>${x}</option>`).join("")}</select></label>
+    <label>رقم الطلب في سلة<input name="order_no" class="num" value="${esc(s.order_no || "")}"></label>
+    <label>تاريخ البداية<input name="starts_on" type="date" required value="${esc(s.starts_on)}"></label>
+    <label>تاريخ النهاية<input name="ends_on" type="date" required value="${esc(s.ends_on)}"></label>
+    <label>عدد الزيارات<input name="visits_total" inputmode="numeric" class="num" value="${esc(s.visits_total)}"></label>
+    <label>المستخدم منها<input name="visits_used" inputmode="numeric" class="num" value="${esc(s.visits_used)}"></label>
+    <label class="check full"><input type="checkbox" name="active" ${s.active ? "checked" : ""}>الاشتراك ساري</label>`,
+    `<button class="btn" value="save">حفظ</button>`, async (f) => {
+      const r = await api("subs.save", { sub: f });
+      if (r.ok) { toast("تم الحفظ"); viewSubs(); }
+      return r;
+    });
+  const f = $("form", d);
+  if (isNew) f.plan.onchange = () => (f.visits_total.value = f.plan.value === "garden" ? 12 : 4);
+}
+const HEAD = { name: ["الاسم", "اسم العميل", "name"], phone: ["الجوال", "رقم الجوال", "الرقم", "phone", "mobile"], plan: ["نوع الاشتراك", "الاشتراك", "الباقة", "plan"], starts_on: ["تاريخ البداية", "تاريخ الاشتراك", "البداية", "start"], ends_on: ["تاريخ النهاية", "النهاية", "end"], visits_total: ["عدد الزيارات", "الإجمالي", "total"], visits_used: ["الزيارات المستخدمة", "المستخدم", "used"], order_no: ["رقم الطلب", "order"] };
+function template() {
+  if (!window.XLSX) return toast("جاري تحميل أداة Excel، حاول بعد لحظة");
+  const ws = XLSX.utils.aoa_to_sheet([["الاسم", "الجوال", "نوع الاشتراك", "تاريخ البداية", "تاريخ النهاية", "عدد الزيارات", "الزيارات المستخدمة", "رقم الطلب"], ["مثال: محمد", "0500000000", "حديقة", "2026-09-01", "2027-09-01", 12, 3, ""]]);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "المشتركون");
+  XLSX.writeFile(wb, "darak-subscribers-template.xlsx");
+}
+function isoDate(v) {
+  if (v == null || v === "") return "";
+  if (v instanceof Date) return new Date(v.getTime() - v.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  if (typeof v === "number") return new Date(Math.round((v - 25569) * 86400000)).toISOString().slice(0, 10);
+  const s = String(v).trim().replace(/[٠-٩]/g, (c) => "٠١٢٣٤٥٦٧٨٩".indexOf(c));
+  let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+  if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/);
+  return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : "";
+}
+const planOf = (v) => (/آفات|افات|مكافحة|pest/i.test(String(v)) ? "pest" : /حديق|بستن|عناية|garden/i.test(String(v)) ? "garden" : "");
+async function importFile(file) {
+  if (!file) return;
+  if (!window.XLSX) return toast("جاري تحميل أداة Excel، حاول بعد لحظة");
+  const wb = XLSX.read(await file.arrayBuffer(), { cellDates: true });
+  const raw = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "" });
+  const pick = (row, key) => { for (const [h, v] of Object.entries(row)) if (HEAD[key].some((n) => String(h).trim().toLowerCase() === n.toLowerCase())) return v; return ""; };
+  const rows = raw.map((r) => ({ name: String(pick(r, "name")).trim(), phone: String(pick(r, "phone")).trim(), plan: planOf(pick(r, "plan")), starts_on: isoDate(pick(r, "starts_on")), ends_on: isoDate(pick(r, "ends_on")), visits_total: pick(r, "visits_total"), visits_used: pick(r, "visits_used"), order_no: String(pick(r, "order_no")).trim() }))
+    .filter((r) => r.phone && !/^مثال/.test(r.name));
+  $("#file").value = "";
+  if (!rows.length) return toast("لم أجد صفوفاً فيها رقم جوال. تأكد من عناوين الأعمدة مثل القالب.");
+  if (!confirm(`سيتم استيراد ${rows.length} مشترك. المتابعة؟`)) return;
+  const r = await api("subs.import", { rows });
+  if (!r.ok) return toast(r.error);
+  alert(`تمت الإضافة: ${r.added}\nتم التحديث: ${r.updated}${r.skipped.length ? `\nلم تُستورد (بيانات ناقصة): ${r.skipped.join("، ")}` : ""}`);
+  viewSubs();
+}
+
+// ---------- team ----------
+function viewTeam() {
+  $("#view").innerHTML = `<div class="bar"><h2>الفريق</h2><button class="btn" id="addTeam">فريق جديد</button></div>
+    <p class="hint">أعضاء الفريق يستخدمون بوت واتساب العمليات. القائد هو من تصله الزيارات وأزرار الحالة.</p>` + (S.staff.length ? S.staff.map((t) => {
+    const mem = S.members.filter((m) => m.staff_id === t.id);
+    return `<div class="card"><h3>${esc(t.name)} ${t.active ? "" : `<span class="pill off">موقوف</span>`}</h3>
+      ${mem.length ? `<div class="scroll"><table><tbody>${mem.map((m) => `<tr><td>${esc(m.name)} ${m.leader ? `<span class="pill gold">القائد</span>` : ""}</td><td class="num">${esc(localPhone(m.phone))}</td><td>${LANG[m.lang]}</td><td><button class="btn quiet" data-mem="${m.id}">تعديل</button></td></tr>`).join("")}</tbody></table></div>` : `<div class="meta">لا يوجد أعضاء بعد.</div>`}
+      <div class="acts"><button class="btn ghost" data-addmem="${t.id}">إضافة عضو</button><button class="btn quiet" data-team="${t.id}">تعديل الفريق</button></div></div>`;
+  }).join("") : `<div class="list"><div class="empty"><b>لا يوجد فريق بعد</b>أضف الفريق أولاً، ثم أضف أعضاءه وحدد القائد.</div></div>`);
+  $("#view").onclick = (e) => {
+    const t = e.target.closest("[data-team]"), a = e.target.closest("[data-addmem]"), m = e.target.closest("[data-mem]");
+    if (e.target.id === "addTeam") editTeam(null);
+    else if (t) editTeam(teamOf(t.dataset.team));
+    else if (a) editMember({ staff_id: a.dataset.addmem, lang: "ar", leader: !S.members.some((x) => x.staff_id === a.dataset.addmem) });
+    else if (m) editMember(S.members.find((x) => x.id === m.dataset.mem));
+  };
+}
+function editTeam(t) {
+  t = t || { name: "", active: true };
+  openDlg(t.id ? "تعديل الفريق" : "فريق جديد", `<input type="hidden" name="id" value="${esc(t.id || "")}"><label class="full">اسم الفريق<input name="name" required value="${esc(t.name)}" placeholder="فريق دارك 1"></label>
+    <label class="check full"><input type="checkbox" name="active" ${t.active ? "checked" : ""}>الفريق يعمل</label>`, `<button class="btn" value="save">حفظ</button>`, async (f) => {
+    const r = await api("staff.save", { staff: f });
+    if (r.ok) { toast("تم الحفظ"); reload(); }
+    return r;
+  });
+}
+function editMember(m) {
+  openDlg(m.id ? "تعديل العضو" : "عضو جديد", `<input type="hidden" name="id" value="${esc(m.id || "")}"><input type="hidden" name="staff_id" value="${esc(m.staff_id)}">
+    <label>الاسم<input name="name" required value="${esc(m.name || "")}"></label>
+    <label>جوال الواتساب<input name="phone" required inputmode="tel" class="num" value="${esc(localPhone(m.phone))}" placeholder="05XXXXXXXX"></label>
+    <label>لغة البوت<select name="lang">${Object.entries(LANG).map(([k, t]) => `<option value="${k}" ${k === m.lang ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+    <label class="check" style="align-self:end"><input type="checkbox" name="leader" ${m.leader ? "checked" : ""}>قائد الفريق</label>`,
+    `<button class="btn" value="save">حفظ</button>${m.id ? `<button class="btn danger" value="remove">حذف العضو</button>` : ""}`, async (f, action) => {
+      if (action === "remove") {
+        if (!confirm("حذف هذا العضو من الفريق؟")) return "stay";
+        const r = await api("members.remove", { id: m.id });
+        if (r.ok) { toast("تم الحذف"); reload(); }
+        return r;
+      }
+      const r = await api("members.save", { member: f });
+      if (r.ok) { toast("تم الحفظ"); reload(); }
+      return r;
+    });
+}
+boot();
+</script>
+</body>
+</html>
