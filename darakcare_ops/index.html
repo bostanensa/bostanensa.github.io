@@ -232,13 +232,13 @@ function shell() {
 async function boot() {
   const r = await api("boot");
   if (!r.ok) return r.error === "انتهت الجلسة" ? null : ($("#app").innerHTML = `<div class="gate"><b>دارك</b><p>${esc(r.error)}</p><button class="btn" onclick="location.reload()">إعادة المحاولة</button></div>`);
-  Object.assign(S, { sections: r.sections, products: r.products, staff: r.staff, members: r.members });
+  Object.assign(S, { sections: r.sections, products: r.products, staff: r.staff, members: r.members, settings: r.settings || {} });
   shell();
   render();
 }
 async function reload() {
   const r = await api("boot");
-  if (r.ok) Object.assign(S, { sections: r.sections, products: r.products, staff: r.staff, members: r.members });
+  if (r.ok) Object.assign(S, { sections: r.sections, products: r.products, staff: r.staff, members: r.members, settings: r.settings || {} });
   render();
 }
 function render() { ({ cal: viewCal, orders: viewOrders, sections: viewSections, products: viewProducts, subs: viewSubs, team: viewTeam })[S.tab](); }
@@ -480,10 +480,11 @@ async function viewSubs() {
   S.subs = r.subs;
   if (!r.subs.length) return ($("#list").innerHTML = `<div class="list"><div class="empty"><b>لا يوجد مشتركون بعد</b>حمّل القالب، عبّئه من طلبات الباقات في سلة، ثم استورده. أو أضف مشتركاً واحداً يدوياً.</div></div>`);
   const t = today();
-  $("#list").innerHTML = `<div class="list scroll"><table><thead><tr><th>العميل</th><th>الاشتراك</th><th>الرصيد</th><th>ينتهي</th><th></th></tr></thead><tbody>${r.subs.map((s) => {
+  $("#list").innerHTML = `<div class="list scroll"><table><thead><tr><th>العميل</th><th>الاشتراك</th><th>الرصيد</th><th>آخر زيارة</th><th>ينتهي</th><th></th></tr></thead><tbody>${r.subs.map((s) => {
     const left = s.visits_total - s.visits_used, over = s.ends_on < t;
     return `<tr><td>${esc(s.name)}<div class="hint num">${esc(localPhone(s.phone))}</div></td><td>${PLAN[s.plan]}</td>
       <td><span class="num">${left}</span> من <span class="num">${s.visits_total}</span><div class="meter"><i style="width:${s.visits_total ? Math.round((left / s.visits_total) * 100) : 0}%"></i></div></td>
+      <td>${s.last_visit_on ? `<span class="num">${esc(s.last_visit_on)}</span>` : `<span class="hint">غير مسجل</span>`}</td>
       <td><span class="num">${esc(s.ends_on)}</span>${over ? ` <span class="pill bad">منتهي</span>` : !s.active ? ` <span class="pill off">موقوف</span>` : ""}</td>
       <td><button class="btn quiet" data-sub="${s.id}">تعديل</button></td></tr>`;
   }).join("")}</tbody></table></div>`;
@@ -501,6 +502,7 @@ function editSub(s) {
     <label>تاريخ النهاية<input name="ends_on" type="date" required value="${esc(s.ends_on)}"></label>
     <label>عدد الزيارات<input name="visits_total" inputmode="numeric" class="num" value="${esc(s.visits_total)}"></label>
     <label>المستخدم منها<input name="visits_used" inputmode="numeric" class="num" value="${esc(s.visits_used)}"></label>
+    <label class="full">تاريخ آخر زيارة<input name="last_visit_on" type="date" value="${esc(s.last_visit_on || "")}"><span class="hint">دعوة حجز الزيارة القادمة تنحسب من هذا التاريخ. اتركه فارغاً إذا لم يزر بعد.</span></label>
     <label class="check full"><input type="checkbox" name="active" ${s.active ? "checked" : ""}>الاشتراك ساري</label>`,
     `<button class="btn" value="save">حفظ</button>`, async (f) => {
       const r = await api("subs.save", { sub: f });
@@ -510,10 +512,10 @@ function editSub(s) {
   const f = $("form", d);
   if (isNew) f.plan.onchange = () => (f.visits_total.value = f.plan.value === "garden" ? 12 : 4);
 }
-const HEAD = { name: ["الاسم", "اسم العميل", "name"], phone: ["الجوال", "رقم الجوال", "الرقم", "phone", "mobile"], plan: ["نوع الاشتراك", "الاشتراك", "الباقة", "plan"], starts_on: ["تاريخ البداية", "تاريخ الاشتراك", "البداية", "start"], ends_on: ["تاريخ النهاية", "النهاية", "end"], visits_total: ["عدد الزيارات", "الإجمالي", "total"], visits_used: ["الزيارات المستخدمة", "المستخدم", "used"], order_no: ["رقم الطلب", "order"] };
+const HEAD = { name: ["الاسم", "اسم العميل", "name"], phone: ["الجوال", "رقم الجوال", "الرقم", "phone", "mobile"], plan: ["نوع الاشتراك", "الاشتراك", "الباقة", "plan"], starts_on: ["تاريخ البداية", "تاريخ الاشتراك", "البداية", "start"], ends_on: ["تاريخ النهاية", "النهاية", "end"], visits_total: ["عدد الزيارات", "الإجمالي", "total"], visits_used: ["الزيارات المستخدمة", "المستخدم", "used"], order_no: ["رقم الطلب", "order"], last_visit_on: ["آخر زيارة", "تاريخ آخر زيارة", "اخر زيارة", "last visit"] };
 function template() {
   if (!window.XLSX) return toast("جاري تحميل أداة Excel، حاول بعد لحظة");
-  const ws = XLSX.utils.aoa_to_sheet([["الاسم", "الجوال", "نوع الاشتراك", "تاريخ البداية", "تاريخ النهاية", "عدد الزيارات", "الزيارات المستخدمة", "رقم الطلب"], ["مثال: محمد", "0500000000", "حديقة", "2026-09-01", "2027-09-01", 12, 3, ""]]);
+  const ws = XLSX.utils.aoa_to_sheet([["الاسم", "الجوال", "نوع الاشتراك", "تاريخ البداية", "تاريخ النهاية", "عدد الزيارات", "الزيارات المستخدمة", "رقم الطلب", "آخر زيارة"], ["مثال: محمد", "0500000000", "حديقة", "2026-09-01", "2027-09-01", 12, 3, "", "2026-11-20"]]);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "المشتركون");
   XLSX.writeFile(wb, "darak-subscribers-template.xlsx");
@@ -535,7 +537,7 @@ async function importFile(file) {
   const wb = XLSX.read(await file.arrayBuffer(), { cellDates: true });
   const raw = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "" });
   const pick = (row, key) => { for (const [h, v] of Object.entries(row)) if (HEAD[key].some((n) => String(h).trim().toLowerCase() === n.toLowerCase())) return v; return ""; };
-  const rows = raw.map((r) => ({ name: String(pick(r, "name")).trim(), phone: String(pick(r, "phone")).trim(), plan: planOf(pick(r, "plan")), starts_on: isoDate(pick(r, "starts_on")), ends_on: isoDate(pick(r, "ends_on")), visits_total: pick(r, "visits_total"), visits_used: pick(r, "visits_used"), order_no: String(pick(r, "order_no")).trim() }))
+  const rows = raw.map((r) => ({ name: String(pick(r, "name")).trim(), phone: String(pick(r, "phone")).trim(), plan: planOf(pick(r, "plan")), starts_on: isoDate(pick(r, "starts_on")), ends_on: isoDate(pick(r, "ends_on")), visits_total: pick(r, "visits_total"), visits_used: pick(r, "visits_used"), order_no: String(pick(r, "order_no")).trim(), last_visit_on: isoDate(pick(r, "last_visit_on")) }))
     .filter((r) => r.phone && !/^مثال/.test(r.name));
   $("#file").value = "";
   if (!rows.length) return toast("لم أجد صفوفاً فيها رقم جوال. تأكد من عناوين الأعمدة مثل القالب.");
@@ -548,8 +550,12 @@ async function importFile(file) {
 
 // ---------- team ----------
 function viewTeam() {
-  $("#view").innerHTML = `<div class="bar"><h2>الفريق</h2><button class="btn" id="addTeam">فريق جديد</button></div>
-    <p class="hint">أعضاء الفريق يستخدمون بوت واتساب العمليات. القائد هو من تصله الزيارات وأزرار الحالة.</p>` + (S.staff.length ? S.staff.map((t) => {
+  const people = managers();
+  $("#view").innerHTML = `<div class="bar"><h2>الفريق والصلاحيات</h2><button class="btn" id="addTeam">فريق جديد</button></div>
+    <p class="hint">رقم واتساب العمليات يتعامل مع كل رقم حسب تسجيله هنا: المدير له قائمة الإدارة، وعضو الفريق له زياراته، وأي رقم غير مسجل يعامل كعميل.</p>
+    <div class="card"><h3>المدراء <small>قائمة الإدارة: الطلبات، تأكيد الدفع، بيانات العملاء</small></h3>
+      ${people.length ? `<div class="scroll"><table><tbody>${people.map((m, i) => `<tr><td>${esc(m.name || "مدير")}</td><td class="num">${esc(localPhone(m.phone))}</td><td><button class="btn quiet" data-mgr="${i}">تعديل</button></td></tr>`).join("")}</tbody></table></div>` : `<div class="meta">لا يوجد مدير مسجل.</div>`}
+      <div class="acts"><button class="btn ghost" id="addMgr">إضافة مدير</button></div></div>` + (S.staff.length ? S.staff.map((t) => {
     const mem = S.members.filter((m) => m.staff_id === t.id);
     return `<div class="card"><h3>${esc(t.name)} ${t.active ? "" : `<span class="pill off">موقوف</span>`}</h3>
       ${mem.length ? `<div class="scroll"><table><tbody>${mem.map((m) => `<tr><td>${esc(m.name)} ${m.leader ? `<span class="pill gold">القائد</span>` : ""}</td><td class="num">${esc(localPhone(m.phone))}</td><td>${LANG[m.lang]}</td><td><button class="btn quiet" data-mem="${m.id}">تعديل</button></td></tr>`).join("")}</tbody></table></div>` : `<div class="meta">لا يوجد أعضاء بعد.</div>`}
@@ -557,11 +563,33 @@ function viewTeam() {
   }).join("") : `<div class="list"><div class="empty"><b>لا يوجد فريق بعد</b>أضف الفريق أولاً، ثم أضف أعضاءه وحدد القائد.</div></div>`);
   $("#view").onclick = (e) => {
     const t = e.target.closest("[data-team]"), a = e.target.closest("[data-addmem]"), m = e.target.closest("[data-mem]");
+    const g = e.target.closest("[data-mgr]");
+    if (e.target.id === "addMgr") return editManager(-1);
+    if (g) return editManager(Number(g.dataset.mgr));
     if (e.target.id === "addTeam") editTeam(null);
     else if (t) editTeam(teamOf(t.dataset.team));
     else if (a) editMember({ staff_id: a.dataset.addmem, lang: "ar", leader: !S.members.some((x) => x.staff_id === a.dataset.addmem) });
     else if (m) editMember(S.members.find((x) => x.id === m.dataset.mem));
   };
+}
+function managers() {
+  const o = S.settings?.office || {};
+  return Array.isArray(o.people) ? o.people : (o.phones || []).map((phone) => ({ phone, name: "" }));
+}
+function editManager(i) {
+  const list = managers(), m = list[i] || { phone: "", name: "" };
+  openDlg(i < 0 ? "مدير جديد" : "تعديل المدير", `<label>الاسم<input name="name" value="${esc(m.name || "")}"></label>
+    <label>جوال الواتساب<input name="phone" required inputmode="tel" class="num" value="${esc(localPhone(m.phone))}" placeholder="05XXXXXXXX"></label>
+    <p class="hint full">المدير يشوف أرقام العملاء والمبالغ من الواتساب. لا تضف هنا عضو فريق ميداني.</p>`,
+    `<button class="btn" value="save">حفظ</button>${i >= 0 && list.length > 1 ? `<button class="btn danger" value="remove">حذف المدير</button>` : ""}`, async (f, action) => {
+      let next = list.slice();
+      if (action === "remove") { if (!confirm("حذف هذا المدير؟ رقمه يرجع يعامل كعميل.")) return "stay"; next.splice(i, 1); }
+      else if (i < 0) next.push({ phone: f.phone, name: f.name });
+      else next[i] = { phone: f.phone, name: f.name };
+      const r = await api("office.save", { people: next });
+      if (r.ok) { toast("تم الحفظ"); reload(); }
+      return r;
+    });
 }
 function editTeam(t) {
   t = t || { name: "", active: true };
