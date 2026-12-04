@@ -557,7 +557,13 @@ function editSub(s) {
     <label>المستخدم منها<input name="visits_used" inputmode="numeric" class="num" value="${esc(s.visits_used)}"></label>
     <label class="full">تاريخ آخر زيارة<input name="last_visit_on" type="date" value="${esc(s.last_visit_on || "")}"><span class="hint">دعوة حجز الزيارة القادمة تنحسب من هذا التاريخ. اتركه فارغاً إذا لم يزر بعد.</span></label>
     <label class="check full"><input type="checkbox" name="active" ${s.active ? "checked" : ""}>الاشتراك ساري</label>`,
-    `<button class="btn" value="save">حفظ</button>`, async (f) => {
+    `<button class="btn" value="save">حفظ</button>${isNew ? "" : `<button class="btn danger" value="remove">حذف المشترك</button>`}`, async (f, which) => {
+      if (which === "remove") {
+        if (!confirm("حذف هذا الاشتراك نهائياً؟")) return "stay";
+        const x = await api("subs.remove", { id: f.id });
+        if (x.ok) { toast("تم حذف الاشتراك"); viewSubs(); }
+        return x;
+      }
       const r = await api("subs.save", { sub: f });
       if (r.ok) { toast("تم الحفظ"); viewSubs(); }
       return r;
