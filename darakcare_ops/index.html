@@ -228,7 +228,7 @@ function openDlg(title, body, foot, onSubmit) {
 }
 
 // ---------- shell ----------
-const TABS = [["cal", "الحجز والتقويم"], ["orders", "الطلبات"], ["sections", "الأقسام والمواعيد"], ["products", "المنتجات"], ["subs", "المشتركون"], ["team", "الفريق"]];
+const TABS = [["cal", "الحجز والتقويم"], ["orders", "الطلبات"], ["sections", "الأقسام والمواعيد"], ["products", "المنتجات"], ["subs", "العملاء"], ["team", "الفريق"]];
 function shell() {
   $("#app").innerHTML = `<header class="top"><div class="brand"><b>دارك</b><span>لراحة بالك وأكثر</span><i>منصة العمليات</i></div>
     <nav class="tabs" role="tablist">${TABS.map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${t}</button>`).join("")}</nav></header><main id="view"></main>`;
@@ -288,7 +288,7 @@ async function viewCal() {
   const now = new Date(Date.now() + 3 * 3600000).toISOString().slice(11, 16);
   const edit = !!S.calEdit;
   let html = "";
-  if (!(sec.slots || []).length || !(sec.days || []).length) html += `<div class="list" style="margin-bottom:10px"><div class="empty"><b>قسم ${esc(sec.name_ar)} بدون أيام أو أوقات</b>حدد أيام العمل وأوقات الزيارات حتى تظهر المواعيد المتاحة هنا وللعميل في الواتساب.<br><button class="btn ghost" id="toSec" style="margin-top:10px">فتح الأقسام والمواعيد</button></div></div>`;
+  if (!(sec.slots || []).length || !(sec.days || []).length) html += `<div class="list" style="margin-bottom:10px"><div class="empty"><b>تقويم ${esc(sec.name_ar)} يدوي</b>ما له أوقات أسبوعية. اضغط «تعديل المواعيد» وأضف المواعيد يوماً بيوم، وأي موعد تضيفه يطلع للعميل في الواتساب. وبدون مواعيد يبقى التنسيق مع العميل يدوياً.</div></div>`;
   for (let i = 0; i < 7; i++) {
     const d = addDays(from, i);
     // the day's times and their state come from the server: the same list the customer is offered in WhatsApp
@@ -517,59 +517,77 @@ function editProduct(p) {
     });
 }
 
-// ---------- subscribers ----------
+// ---------- customers (and who among them holds a running subscription) ----------
 async function viewSubs() {
   const v = $("#view");
-  v.innerHTML = `<div class="bar"><h2>المشتركون</h2><button class="btn ghost" id="tpl">تحميل قالب Excel</button><label class="btn ghost" style="cursor:pointer">استيراد من Excel<input id="file" type="file" accept=".xlsx,.xls,.csv" hidden></label><button class="btn" id="add">مشترك جديد</button></div><div id="list"><div class="empty">جاري التحميل…</div></div>`;
+  v.innerHTML = `<div class="bar"><h2>العملاء</h2><div class="chips">${[["all", "الكل"], ["subs", "المشتركون"]].map(([k, t]) => `<button class="chip" data-cf="${k}" aria-pressed="${(S.custFilter || "all") === k}">${t}</button>`).join("")}</div><button class="btn ghost" id="tpl">قالب Excel للمشتركين</button><label class="btn ghost" style="cursor:pointer">استيراد مشتركين<input id="file" type="file" accept=".xlsx,.xls,.csv" hidden></label><button class="btn" id="add">عميل جديد</button></div>
+    <label style="display:block;margin-bottom:12px"><input id="cq" type="search" placeholder="ابحث بالاسم أو الجوال أو الحي" value="${esc(S.custQ || "")}"></label><div id="list"><div class="empty">جاري التحميل…</div></div>`;
   v.onclick = (e) => {
-    const b = e.target.closest("[data-sub]");
-    if (b) editSub(S.subs.find((s) => s.id === b.dataset.sub));
+    const f = e.target.closest("[data-cf]");
+    if (f) { S.custFilter = f.dataset.cf; return viewSubs(); }
+    const b = e.target.closest("[data-cust]");
+    if (b) editSub(S.customers.find((c) => c.phone === b.dataset.cust));
     if (e.target.id === "add") editSub(null);
     if (e.target.id === "tpl") template();
   };
   $("#file").onchange = (e) => importFile(e.target.files[0]);
-  const r = await api("subs.list");
+  const r = await api("customers.list");
   if (!r.ok) return ($("#list").innerHTML = `<div class="empty">${esc(r.error)}</div>`);
-  S.subs = r.subs;
-  if (!r.subs.length) return ($("#list").innerHTML = `<div class="list"><div class="empty"><b>لا يوجد مشتركون بعد</b>حمّل القالب، عبّئه من طلبات الباقات في سلة، ثم استورده. أو أضف مشتركاً واحداً يدوياً.</div></div>`);
+  S.customers = r.customers;
   const t = today();
-  $("#list").innerHTML = `<div class="list scroll"><table><thead><tr><th>العميل</th><th>الاشتراك</th><th>الرصيد</th><th>آخر زيارة</th><th>ينتهي</th><th></th></tr></thead><tbody>${r.subs.map((s) => {
-    const left = s.visits_total - s.visits_used, over = s.ends_on < t;
-    return `<tr><td>${esc(s.name)}<div class="hint num">${esc(localPhone(s.phone))}</div></td><td>${PLAN[s.plan]}</td>
-      <td><span class="num">${left}</span> من <span class="num">${s.visits_total}</span><div class="meter"><i style="width:${s.visits_total ? Math.round((left / s.visits_total) * 100) : 0}%"></i></div></td>
-      <td>${s.last_visit_on ? `<span class="num">${esc(s.last_visit_on)}</span>` : `<span class="hint">غير مسجل</span>`}</td>
-      <td><span class="num">${esc(s.ends_on)}</span>${over ? ` <span class="pill bad">منتهي</span>` : !s.active ? ` <span class="pill off">موقوف</span>` : ""}</td>
-      <td><button class="btn quiet" data-sub="${s.id}">تعديل</button></td></tr>`;
-  }).join("")}</tbody></table></div>`;
+  const draw = () => {
+    const q = (S.custQ || "").trim().toLowerCase(), digits = q.replace(/\D/g, "");
+    const rows = S.customers.filter((c) => (S.custFilter === "subs" ? c.sub?.live : true) && (!q || String(c.name || "").toLowerCase().includes(q) || String(c.district || "").toLowerCase().includes(q) || (digits && localPhone(c.phone).includes(digits))));
+    if (!rows.length) return ($("#list").innerHTML = `<div class="list"><div class="empty"><b>${S.custFilter === "subs" ? "لا يوجد مشتركون" : "لا يوجد عملاء"}</b>${q ? "غيّر كلمة البحث." : "افتح أي عميل وعلّم «اشتراك ساري» عشان ينحسب له رصيد زيارات."}</div></div>`);
+    $("#list").innerHTML = `<div class="hint" style="margin-bottom:6px"><span class="num">${rows.length}</span> عميل، منهم <span class="num">${rows.filter((c) => c.sub?.live).length}</span> مشترك</div><div class="list scroll"><table><thead><tr><th>العميل</th><th>الحي</th><th>الاشتراك</th><th>الرصيد</th><th>ينتهي</th><th></th></tr></thead><tbody>${rows.slice(0, 400).map((c) => {
+      const s = c.sub, left = s ? s.visits_total - s.visits_used : 0;
+      return `<tr><td>${esc(c.name)}<div class="hint num">${esc(localPhone(c.phone))}</div></td><td>${esc(c.district || "")}</td>
+        <td>${s?.live ? `<span class="pill">${PLAN[s.plan]}</span>` : s ? `<span class="pill ${s.ends_on < t ? "bad" : "off"}">${s.ends_on < t ? "منتهي" : "موقوف"}</span>` : `<span class="hint">غير مشترك</span>`}</td>
+        <td>${s?.live ? `<span class="num">${left}</span> من <span class="num">${s.visits_total}</span><div class="meter"><i style="width:${s.visits_total ? Math.round((left / s.visits_total) * 100) : 0}%"></i></div>` : ""}</td>
+        <td>${s ? `<span class="num">${esc(s.ends_on)}</span>` : ""}</td>
+        <td><button class="btn quiet" data-cust="${esc(c.phone)}">فتح</button></td></tr>`;
+    }).join("")}</tbody></table></div>`;
+  };
+  $("#cq").oninput = (e) => { S.custQ = e.target.value; draw(); };
+  draw();
 }
-function editSub(s) {
-  const isNew = !s, t = today();
-  s = s || { plan: "garden", starts_on: t, ends_on: (Number(t.slice(0, 4)) + 1) + t.slice(4), visits_total: 12, visits_used: 0, active: true };
-  const d = openDlg(isNew ? "مشترك جديد" : "تعديل الاشتراك", `
-    <input type="hidden" name="id" value="${esc(s.id || "")}">
-    <label>جوال العميل<input name="phone" required inputmode="tel" class="num" value="${esc(localPhone(s.phone))}" placeholder="05XXXXXXXX"></label>
-    <label>اسم العميل<input name="name" value="${esc(s.name || "")}"></label>
-    <label>نوع الاشتراك<select name="plan">${Object.entries(PLAN).map(([k, x]) => `<option value="${k}" ${k === s.plan ? "selected" : ""}>${x}</option>`).join("")}</select></label>
-    <label>رقم الطلب في سلة<input name="order_no" class="num" value="${esc(s.order_no || "")}"></label>
-    <label>تاريخ البداية<input name="starts_on" type="date" required value="${esc(s.starts_on)}"></label>
-    <label>تاريخ النهاية<input name="ends_on" type="date" required value="${esc(s.ends_on)}"></label>
-    <label>عدد الزيارات<input name="visits_total" inputmode="numeric" class="num" value="${esc(s.visits_total)}"></label>
-    <label>المستخدم منها<input name="visits_used" inputmode="numeric" class="num" value="${esc(s.visits_used)}"></label>
-    <label class="full">تاريخ آخر زيارة<input name="last_visit_on" type="date" value="${esc(s.last_visit_on || "")}"><span class="hint">دعوة حجز الزيارة القادمة تنحسب من هذا التاريخ. اتركه فارغاً إذا لم يزر بعد.</span></label>
-    <label class="check full"><input type="checkbox" name="active" ${s.active ? "checked" : ""}>الاشتراك ساري</label>`,
-    `<button class="btn" value="save">حفظ</button>${isNew ? "" : `<button class="btn danger" value="remove">حذف المشترك</button>`}`, async (f, which) => {
+function editSub(c) {
+  const isNew = !c, t = today();
+  c = c || { phone: "", name: "", district: "", national_address: "", map_url: "", sub: null };
+  const s = c.sub || { plan: "garden", starts_on: t, ends_on: (Number(t.slice(0, 4)) + 1) + t.slice(4), visits_total: 12, visits_used: 0 };
+  const on = !!c.sub?.live;
+  const d = openDlg(isNew ? "عميل جديد" : c.name || "عميل", `
+    <input type="hidden" name="sub_id" value="${esc(c.sub?.id || "")}">
+    <label>جوال العميل<input name="phone" required inputmode="tel" class="num" value="${esc(localPhone(c.phone))}" placeholder="05XXXXXXXX" ${isNew ? "" : "readonly"}></label>
+    <label>اسم العميل<input name="name" value="${esc(c.name === "عميل" ? "" : c.name || "")}"></label>
+    <label>الحي<input name="district" value="${esc(c.district || "")}"></label>
+    <label>العنوان الوطني المختصر<input name="national_address" class="num" value="${esc(c.national_address || "")}"></label>
+    <label class="full">رابط الموقع<input name="map_url" class="num" value="${esc(c.map_url || "")}"></label>
+    <label class="check full"><input type="checkbox" name="subscribed" ${on ? "checked" : ""}>اشتراك ساري (ينحسب له رصيد زيارات ويحجز منه في الواتساب)</label>
+    <div class="full" id="subBox" ${on ? "" : "hidden"} style="display:${on ? "grid" : "none"};grid-template-columns:1fr 1fr;gap:12px">
+      <label>نوع الاشتراك<select name="plan">${Object.entries(PLAN).map(([k, x]) => `<option value="${k}" ${k === s.plan ? "selected" : ""}>${x}</option>`).join("")}</select></label>
+      <label>رقم الطلب في سلة<input name="order_no" class="num" value="${esc(s.order_no || "")}"></label>
+      <label>تاريخ البداية<input name="starts_on" type="date" value="${esc(s.starts_on)}"></label>
+      <label>تاريخ النهاية<input name="ends_on" type="date" value="${esc(s.ends_on)}"></label>
+      <label>عدد الزيارات<input name="visits_total" inputmode="numeric" class="num" value="${esc(s.visits_total)}"></label>
+      <label>المستخدم منها<input name="visits_used" inputmode="numeric" class="num" value="${esc(s.visits_used)}"></label>
+      <label style="grid-column:1/-1">تاريخ آخر زيارة<input name="last_visit_on" type="date" value="${esc(s.last_visit_on || "")}"><span class="hint">دعوة حجز الزيارة القادمة تنحسب من هذا التاريخ. اتركه فارغاً إذا لم يزر بعد.</span></label>
+    </div>`,
+    `<button class="btn" value="save">حفظ</button>${c.sub ? `<button class="btn danger" value="remove">حذف الاشتراك</button>` : ""}`, async (f, which) => {
       if (which === "remove") {
-        if (!confirm("حذف هذا الاشتراك نهائياً؟")) return "stay";
-        const x = await api("subs.remove", { id: f.id });
+        if (!confirm("حذف اشتراك هذا العميل نهائياً؟ العميل نفسه يبقى.")) return "stay";
+        const x = await api("subs.remove", { id: f.sub_id });
         if (x.ok) { toast("تم حذف الاشتراك"); viewSubs(); }
         return x;
       }
-      const r = await api("subs.save", { sub: f });
+      const r = await api("customers.save", { customer: { phone: f.phone, name: f.name, district: f.district, national_address: f.national_address, map_url: f.map_url, subscribed: f.subscribed,
+        sub: { id: f.sub_id, plan: f.plan, order_no: f.order_no, starts_on: f.starts_on, ends_on: f.ends_on, visits_total: f.visits_total, visits_used: f.visits_used, last_visit_on: f.last_visit_on } } });
       if (r.ok) { toast("تم الحفظ"); viewSubs(); }
       return r;
     });
-  const f = $("form", d);
-  if (isNew) f.plan.onchange = () => (f.visits_total.value = f.plan.value === "garden" ? 12 : 4);
+  const f = $("form", d), box = $("#subBox", d);
+  f.subscribed.onchange = () => { box.hidden = !f.subscribed.checked; box.style.display = f.subscribed.checked ? "grid" : "none"; };
+  if (!c.sub) f.plan.onchange = () => (f.visits_total.value = f.plan.value === "garden" ? 12 : 4);
 }
 const HEAD = { name: ["الاسم", "اسم العميل", "name"], phone: ["الجوال", "رقم الجوال", "الرقم", "phone", "mobile"], plan: ["نوع الاشتراك", "الاشتراك", "الباقة", "plan"], starts_on: ["تاريخ البداية", "تاريخ الاشتراك", "البداية", "start"], ends_on: ["تاريخ النهاية", "النهاية", "end"], visits_total: ["عدد الزيارات", "الإجمالي", "total"], visits_used: ["الزيارات المستخدمة", "المستخدم", "used"], order_no: ["رقم الطلب", "order"], last_visit_on: ["آخر زيارة", "تاريخ آخر زيارة", "اخر زيارة", "last visit"] };
 function template() {
