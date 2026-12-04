@@ -228,7 +228,7 @@ function openDlg(title, body, foot, onSubmit) {
 }
 
 // ---------- shell ----------
-const TABS = [["cal", "الحجز والتقويم"], ["orders", "الطلبات"], ["sections", "الأقسام والمواعيد"], ["products", "المنتجات"], ["subs", "العملاء"], ["team", "الفريق"]];
+const TABS = [["cal", "الحجز والتقويم"], ["orders", "الطلبات"], ["sections", "الأقسام والمواعيد"], ["products", "المنتجات"], ["subs", "العملاء"], ["team", "الفريق"], ["faq", "الردود الجاهزة"]];
 function shell() {
   $("#app").innerHTML = `<header class="top"><div class="brand"><b>دارك</b><span>لراحة بالك وأكثر</span><i>منصة العمليات</i></div>
     <nav class="tabs" role="tablist">${TABS.map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${t}</button>`).join("")}</nav></header><main id="view"></main>`;
@@ -246,7 +246,7 @@ async function reload() {
   if (r.ok) Object.assign(S, { sections: r.sections, products: r.products, staff: r.staff, members: r.members, settings: r.settings || {} });
   render();
 }
-function render() { ({ cal: viewCal, orders: viewOrders, sections: viewSections, products: viewProducts, subs: viewSubs, team: viewTeam })[S.tab](); }
+function render() { ({ cal: viewCal, orders: viewOrders, sections: viewSections, products: viewProducts, subs: viewSubs, team: viewTeam, faq: viewFaq })[S.tab](); }
 
 // ---------- booking calendar ----------
 const addDays = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 86400000).toISOString().slice(0, 10);
@@ -710,6 +710,53 @@ async function importFile(file) {
   if (!r.ok) return toast(r.error);
   alert(`تمت الإضافة: ${r.added}\nتم التحديث: ${r.updated}${r.skipped.length ? `\nلم تُستورد (بيانات ناقصة): ${r.skipped.join("، ")}` : ""}`);
   viewSubs();
+}
+
+// ---------- ready replies: what the customer bot answers when a message carries one of the reply's words ----------
+const FAQ_MAX = 1024;
+async function viewFaq() {
+  const v = $("#view");
+  v.innerHTML = `<div class="bar"><h2>الردود الجاهزة</h2><button class="btn" id="add">+ إضافة رد جاهز</button></div><div class="empty">جارٍ التحميل…</div>`;
+  const r = await api("faq.list");
+  if (S.tab !== "faq") return;
+  if (!r.ok) { $(".empty", v).textContent = r.error || "تعذر التحميل"; return; }
+  S.faq = r.faq || [];
+  v.innerHTML = `<div class="bar"><h2>الردود الجاهزة</h2><button class="btn" id="add">+ إضافة رد جاهز</button></div>
+    <p class="hint">إذا كتب العميل رسالة فيها كلمة من كلمات الرد، يرسل له البوت الرد مع أزرار «حجز موعد» و«القائمة» و«تواصل مع المشرف». أي تعديل هنا يشتغل على البوت مباشرة بعد الحفظ.</p>
+    <div class="list">${S.faq.length ? S.faq.map((q) => `<button class="row" data-faq="${q.id}"><span class="t">${q.answer_ar || q.answer_en ? "💬" : "✏️"}</span><span class="who">${esc(q.title)}</span>
+      <span class="end">${!q.active ? `<span class="pill off">موقوف</span>` : !(q.answer_ar || q.answer_en) ? `<span class="pill wait">بدون نص</span>` : ""}${q.answer_en ? `<span class="pill">EN</span>` : ""}</span>
+      <span class="sub">${esc(String(q.keywords || "").split(/[,،\n]+/).map((x) => x.trim()).filter(Boolean).slice(0, 6).join(" · ") || "بدون كلمات")}</span></button>`).join("") : `<div class="empty"><b>ما فيه ردود جاهزة بعد</b>اضغط «+ إضافة رد جاهز» وأضف أول رد.</div>`}</div>`;
+  v.onclick = (e) => {
+    const b = e.target.closest("[data-faq]");
+    if (b) editFaq(S.faq.find((q) => q.id === b.dataset.faq));
+    if (e.target.id === "add") editFaq(null);
+  };
+}
+function editFaq(q) {
+  const isNew = !q;
+  q = q || { title: "", keywords: "", answer_ar: "", answer_en: "", active: true, sort: (S.faq?.length || 0) * 10 + 10 };
+  const d = openDlg(isNew ? "رد جاهز جديد" : "تعديل الرد الجاهز", `
+    <input type="hidden" name="id" value="${esc(q.id || "")}">
+    <label class="full">عنوان الرد (يظهر لك في المنصة فقط)<input name="title" required maxlength="120" value="${esc(q.title)}" placeholder="مثل: من أنتم؟"></label>
+    <label class="full">الكلمات اللي تشغّل الرد<textarea name="keywords" placeholder="من انتم، مين انتم، who are you">${esc(q.keywords)}</textarea><span class="hint">افصل بينها بفاصلة أو سطر جديد. يكفي تكتبها بأي إملاء (أ/ا، ة/ه، ى/ي سواء).</span></label>
+    <label class="full">الرد بالعربي<textarea name="answer_ar" maxlength="${FAQ_MAX}" style="min-height:140px">${esc(q.answer_ar)}</textarea><span class="hint" data-count="answer_ar"></span></label>
+    <label class="full">الرد بالإنجليزي (اختياري، وإذا فاضي يوصل العميل الرد العربي)<textarea name="answer_en" dir="ltr" maxlength="${FAQ_MAX}" style="min-height:110px">${esc(q.answer_en)}</textarea><span class="hint" data-count="answer_en"></span></label>
+    <label>الترتيب<input name="sort" inputmode="numeric" class="num" value="${esc(q.sort)}"></label>
+    <label class="check"><input type="checkbox" name="active" ${q.active ? "checked" : ""}>مفعّل على البوت</label>`,
+    `<button class="btn" value="save">حفظ</button>${isNew ? "" : `<button class="btn danger" value="del" formnovalidate>حذف</button>`}`, async (f, act) => {
+      if (act === "del") {
+        if (!confirm("حذف هذا الرد الجاهز؟")) return "stay";
+        const r = await api("faq.remove", { id: f.id });
+        if (r.ok) { toast("تم الحذف"); viewFaq(); }
+        return r;
+      }
+      const r = await api("faq.save", { faq: f });
+      if (r.ok) { toast("تم الحفظ، والبوت يستخدمه الآن"); viewFaq(); }
+      return r;
+    });
+  const count = () => d.querySelectorAll("[data-count]").forEach((el) => { const n = $(`[name=${el.dataset.count}]`, d).value.length; el.textContent = `${n} / ${FAQ_MAX} حرف${n > 600 ? " · المستحسن أقل من 600" : ""}`; });
+  $("form", d).addEventListener("input", count);
+  count();
 }
 
 // ---------- team ----------
