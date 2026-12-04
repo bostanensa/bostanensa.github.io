@@ -129,6 +129,18 @@ label textarea{min-height:72px;resize:vertical}
 .gate b{font-size:40px;color:var(--green);font-weight:600;display:block}
 .gate span{color:var(--gold)}
 .gate p{color:var(--muted)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
+.kpi b{display:block;font-size:22px;font-weight:600;line-height:1.35}
+.kpi span{color:var(--muted);font-size:13.5px}
+.notice{background:var(--warn-soft);color:var(--warn);border-radius:var(--r);padding:10px 14px;margin:0 0 8px;font-weight:500}
+.chat{max-height:420px;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:10px;background:var(--mist);border:1px solid var(--line);border-radius:var(--r)}
+.msg{max-width:82%;padding:7px 10px;border-radius:12px;background:var(--paper);border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere;font-size:14.5px;align-self:flex-start}
+.msg.bot,.msg.us{align-self:flex-end;background:var(--leaf)}
+.msg.us{background:var(--gold-soft)}
+.msg small{display:block;color:var(--muted);font-size:12px;margin-bottom:2px}
+.msg.failed{border-color:var(--danger)}
+.chat .sep{align-self:center;font-size:12.5px;color:var(--muted);padding:2px 0}
 @media (max-width:560px){.body{grid-template-columns:1fr}.row .t{min-width:46px}}
 </style>
 </head>
@@ -142,7 +154,7 @@ label textarea{min-height:72px;resize:vertical}
 const API = "https://cpnrvasipnjylkbfftjg.supabase.co/functions/v1/api";
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const S = { tab: "cal", calSec: "", calFrom: "", scope: "open", sections: [], products: [], staff: [], members: [], visits: [], subs: [] };
+const S = { tab: "today", calSec: "", calFrom: "", scope: "open", sections: [], products: [], staff: [], members: [], visits: [], subs: [] };
 const STATUS = { new: "جديد", awaiting_payment: "بانتظار الدفع", scheduled: "مجدول", onway: "في الطريق", arrived: "وصل الفريق", done: "منتهي", cancelled: "ملغي" };
 const PLAN = { garden: "العناية بالحديقة", pest: "مكافحة الآفات" };
 const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
@@ -228,7 +240,7 @@ function openDlg(title, body, foot, onSubmit) {
 }
 
 // ---------- shell ----------
-const TABS = [["cal", "الحجز والتقويم"], ["orders", "الطلبات"], ["sections", "الأقسام والمواعيد"], ["products", "المنتجات"], ["subs", "العملاء"], ["team", "الفريق"], ["faq", "الردود الجاهزة"]];
+const TABS = [["today", "اليوم"], ["cal", "الحجز والتقويم"], ["orders", "الطلبات"], ["sections", "الأقسام والمواعيد"], ["products", "المنتجات"], ["subs", "العملاء"], ["team", "الفريق"], ["faq", "الردود الجاهزة"]];
 function shell() {
   $("#app").innerHTML = `<header class="top"><div class="brand"><b>دارك</b><span>لراحة بالك وأكثر</span><i>منصة العمليات</i></div>
     <nav class="tabs" role="tablist">${TABS.map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${t}</button>`).join("")}</nav></header><main id="view"></main>`;
@@ -246,7 +258,37 @@ async function reload() {
   if (r.ok) Object.assign(S, { sections: r.sections, products: r.products, staff: r.staff, members: r.members, settings: r.settings || {} });
   render();
 }
-function render() { ({ cal: viewCal, orders: viewOrders, sections: viewSections, products: viewProducts, subs: viewSubs, team: viewTeam, faq: viewFaq })[S.tab](); }
+function render() { ({ today: viewToday, cal: viewCal, orders: viewOrders, sections: viewSections, products: viewProducts, subs: viewSubs, team: viewTeam, faq: viewFaq })[S.tab](); }
+
+// ---------- today: the day at a glance ----------
+async function viewToday() {
+  const v = $("#view");
+  v.innerHTML = `<div class="bar"><h2>اليوم</h2><span class="hint">${esc(dayLabel(today()))}</span><button class="btn quiet" id="refresh">تحديث</button></div><div id="tbody"><div class="empty">جاري التحميل…</div></div>`;
+  v.onclick = (e) => {
+    if (e.target.id === "refresh") return viewToday();
+    const r = e.target.closest("[data-visit]");
+    if (r) return editVisit(S.visits.find((x) => x.id === r.dataset.visit));
+  };
+  const r = await api("today");
+  if (S.tab !== "today" || !$("#tbody")) return;
+  if (!r.ok) return ($("#tbody").innerHTML = `<div class="empty">${esc(r.error || "تعذر التحميل")}</div>`);
+  const st = r.stats || {}, wait = r.waiting || [], vs = r.visits || [];
+  S.visits = [...vs, ...wait.filter((w) => !vs.some((x) => x.id === w.id))];
+  const wf = String(st.week_from || "");
+  const kpi = (big, label) => `<div class="kpi"><b class="num">${big}</b><span>${label}</span></div>`;
+  $("#tbody").innerHTML = `
+    <div class="kpis">
+      ${kpi(`${Number(st.done || 0)} / ${Number(st.visits || 0)}`, "المنتهية من زيارات اليوم")}
+      ${kpi(esc(money(st.paid_today)), "المدفوع اليوم")}
+      ${kpi(esc(money(st.paid_week)), `المدفوع هالأسبوع${wf ? ` (من الأحد ${Number(wf.slice(8))}/${Number(wf.slice(5, 7))})` : ""}`)}
+      ${kpi(esc(money(st.paid_month)), "المدفوع هالشهر")}
+      ${kpi(esc(money(st.unpaid)), `غير المدفوع${Number(st.unpaid_n) ? ` (${Number(st.unpaid_n)} طلب)` : ""}`)}
+    </div>
+    <p class="hint" style="margin:-6px 0 14px">المبالغ محسوبة بيوم تأكيد الدفع. الطلبات الملغاة وزيارات الاشتراك ما تدخل في المبالغ.</p>
+    ${wait.length ? `<p class="notice">⚠ ${wait.length === 1 ? "طلب واحد" : wait.length + " طلبات"} بانتظار التأكيد. افتح الطلب وأكّد الدفع أو الاشتراك.</p><div class="list" style="margin-bottom:14px">${wait.map((x) => rowVisit(x).replace('<span class="t">', `<span class="t">${x.date && x.date !== today() ? esc(dayLabel(x.date).split("، ").pop()) + "<br>" : ""}`)).join("")}</div>` : ""}
+    <div class="day">زيارات اليوم (${vs.length})</div>
+    <div class="list">${vs.length ? vs.map(rowVisit).join("") : `<div class="empty"><b>لا توجد زيارات اليوم</b></div>`}</div>`;
+}
 
 // ---------- booking calendar ----------
 const addDays = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 86400000).toISOString().slice(0, 10);
@@ -619,9 +661,47 @@ async function custHistory(c, d) {
   const old = (Array.isArray(c.purchases) ? c.purchases : []).slice().reverse();
   if (old.length) box.insertAdjacentHTML("beforeend", `<div class="bar" style="margin-top:14px"><h4 style="margin:0;margin-inline-end:auto">مشتريات سلة السابقة (${old.length})</h4>${c.salla_visits ? `<span class="hint">الزيارات المنفذة: ${c.salla_visits}</span>` : ""}</div>
     <div class="list scroll" style="max-height:260px;overflow:auto"><table><thead><tr><th>التاريخ</th><th>المنتج</th><th>الكمية</th><th>رقم الطلب</th><th>الحالة</th></tr></thead><tbody>${old.map((x) => `<tr><td class="num">${esc(x.d)}</td><td>${esc(x.n)}</td><td class="num">${esc(x.q)}</td><td class="num">${esc(x.o)}</td><td>${esc(x.s)}</td></tr>`).join("")}</tbody></table></div>`);
+  box.insertAdjacentHTML("beforeend", `<div class="bar" style="margin-top:14px"><h4 style="margin:0;margin-inline-end:auto">المحادثة</h4><span class="hint">واتساب دارك · للإدارة فقط</span></div><div id="chat"><p class="hint">جاري تحميل المحادثة…</p></div>`);
+  custChat(c, box);
   $("#addSub", box).onclick = () => subForm(c, null);
   $("#addProd", box).onclick = () => prodForm(c);
   box.querySelectorAll("[data-sub]").forEach((el) => (el.onclick = () => subForm(c, subs[Number(el.dataset.sub)])));
+}
+// the WhatsApp chat with the customer on Darak's number: what they wrote, the bot's replies and the office's own replies from the app,
+// oldest at the top, the last 100 first with a button for older ones
+async function custChat(c, box) {
+  const el = $("#chat", box);
+  if (!el) return;
+  const all = [];
+  const who = (m) => m.direction === "in" || (m.direction === "history" && m.status === "in") ? ["in", "العميل"]
+    : m.direction === "out" ? ["bot", "البوت"]
+    : m.direction === "echo" ? ["us", m.kind === "interactive" || m.kind === "button" ? "دارك (زر من التطبيق)" : "ردّنا من التطبيق"]
+    : ["us", "دارك (قبل النظام)"];
+  const local = (iso) => new Date(Date.parse(iso) + 3 * 3600000).toISOString();
+  const draw = (more, keep) => {
+    const list = $(".chat", el), before = list ? list.scrollHeight - list.scrollTop : 0;
+    let day = "";
+    el.innerHTML = `${more ? `<button type="button" class="btn quiet" id="older" style="margin-bottom:8px">الأقدم</button>` : ""}<div class="chat">${all.map((m) => {
+      const t = local(m.created_at), d = t.slice(0, 10), [k, name] = who(m), bad = m.status === "failed";
+      const sep = d !== day ? `<div class="sep">${esc(dayLabel(d))}${d.slice(0, 4) !== today().slice(0, 4) ? " " + d.slice(0, 4) : ""}</div>` : "";
+      day = d;
+      return `${sep}<div class="msg ${k}${bad ? " failed" : ""}"><small>${name} · <span class="num">${esc(time12(t.slice(11, 16)))}</span>${bad ? " · لم تُرسل" : ""}</small>${esc(m.body || "")}</div>`;
+    }).join("")}</div>`;
+    const now = $(".chat", el);
+    now.scrollTop = keep ? now.scrollHeight - before : now.scrollHeight;
+    const btn = $("#older", el);
+    if (btn) btn.onclick = () => { btn.disabled = true; load(true); };
+  };
+  async function load(older) {
+    const first = all[0];
+    const r = await api("customers.chat", { phone: c.phone, ...(older && first ? { beforeAt: first.created_at, beforeId: first.id } : {}) });
+    if (!$("#chat", box)) return;
+    if (!r.ok) return (el.innerHTML = `<p class="hint">${esc(r.error || "تعذر تحميل المحادثة")}</p>`);
+    all.unshift(...(r.messages || []).slice().reverse());
+    if (!all.length) return (el.innerHTML = `<p class="hint">لا توجد رسائل واتساب مع هذا العميل.</p>`);
+    draw(!!r.more, older);
+  }
+  load(false);
 }
 // one subscription of a customer: add a new one, edit, stop, or delete one added by mistake
 function subForm(c, x) {
