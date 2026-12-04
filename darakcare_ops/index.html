@@ -521,7 +521,7 @@ function editProduct(p) {
 async function viewSubs() {
   const v = $("#view");
   v.innerHTML = `<div class="bar"><h2>العملاء</h2><div class="chips">${[["all", "الكل"], ["subs", "المشتركون"]].map(([k, t]) => `<button class="chip" data-cf="${k}" aria-pressed="${(S.custFilter || "all") === k}">${t}</button>`).join("")}</div><button class="btn ghost" id="tpl">قالب Excel للمشتركين</button><label class="btn ghost" style="cursor:pointer">استيراد مشتركين<input id="file" type="file" accept=".xlsx,.xls,.csv" hidden></label><button class="btn" id="add">عميل جديد</button></div>
-    <label style="display:block;margin-bottom:12px"><input id="cq" type="search" placeholder="ابحث بالاسم أو الجوال أو الحي" value="${esc(S.custQ || "")}"></label><div id="list"><div class="empty">جاري التحميل…</div></div>`;
+    <label style="display:block;margin-bottom:12px"><input id="cq" type="search" placeholder="ابحث بالاسم أو الرقم أو الجوال أو الحي" value="${esc(S.custQ || "")}"></label><div id="list"><div class="empty">جاري التحميل…</div></div>`;
   v.onclick = (e) => {
     const f = e.target.closest("[data-cf]");
     if (f) { S.custFilter = f.dataset.cf; return viewSubs(); }
@@ -537,11 +537,11 @@ async function viewSubs() {
   const t = today();
   const draw = () => {
     const q = (S.custQ || "").trim().toLowerCase(), digits = q.replace(/\D/g, "");
-    const rows = S.customers.filter((c) => (S.custFilter === "subs" ? c.sub?.live : true) && (!q || String(c.name || "").toLowerCase().includes(q) || String(c.district || "").toLowerCase().includes(q) || (digits && localPhone(c.phone).includes(digits))));
+    const rows = S.customers.filter((c) => (S.custFilter === "subs" ? c.sub?.live : true) && (!q || String(c.name || "").toLowerCase().includes(q) || String(c.code || "").toLowerCase().includes(q) || String(c.district || "").toLowerCase().includes(q) || (digits && localPhone(c.phone).includes(digits))));
     if (!rows.length) return ($("#list").innerHTML = `<div class="list"><div class="empty"><b>${S.custFilter === "subs" ? "لا يوجد مشتركون" : "لا يوجد عملاء"}</b>${q ? "غيّر كلمة البحث." : "افتح أي عميل وعلّم «اشتراك ساري» عشان ينحسب له رصيد زيارات."}</div></div>`);
-    $("#list").innerHTML = `<div class="hint" style="margin-bottom:6px"><span class="num">${rows.length}</span> عميل، منهم <span class="num">${rows.filter((c) => c.sub?.live).length}</span> مشترك</div><div class="list scroll"><table><thead><tr><th>العميل</th><th>الحي</th><th>الاشتراك</th><th>الرصيد</th><th>ينتهي</th><th></th></tr></thead><tbody>${rows.slice(0, 400).map((c) => {
+    $("#list").innerHTML = `<div class="hint" style="margin-bottom:6px"><span class="num">${rows.length}</span> عميل، منهم <span class="num">${rows.filter((c) => c.sub?.live).length}</span> مشترك</div><div class="list scroll"><table><thead><tr><th>الرقم</th><th>العميل</th><th>الحي</th><th>الاشتراك</th><th>الرصيد</th><th>ينتهي</th><th></th></tr></thead><tbody>${rows.slice(0, 400).map((c) => {
       const s = c.sub, left = s ? s.visits_total - s.visits_used : 0;
-      return `<tr><td>${esc(c.name)}<div class="hint num">${esc(localPhone(c.phone))}</div></td><td>${esc(c.district || "")}</td>
+      return `<tr><td class="num">${esc(c.code || "")}</td><td>${esc(c.name)}<div class="hint num">${esc(localPhone(c.phone))}</div></td><td>${esc(c.district || "")}</td>
         <td>${s?.live ? `<span class="pill">${PLAN[s.plan]}</span>` : s ? `<span class="pill ${s.ends_on < t ? "bad" : "off"}">${s.ends_on < t ? "منتهي" : "موقوف"}</span>` : `<span class="hint">غير مشترك</span>`}</td>
         <td>${s?.live ? `<span class="num">${left}</span> من <span class="num">${s.visits_total}</span><div class="meter"><i style="width:${s.visits_total ? Math.round((left / s.visits_total) * 100) : 0}%"></i></div>` : ""}</td>
         <td>${s ? `<span class="num">${esc(s.ends_on)}</span>` : ""}</td>
@@ -556,7 +556,7 @@ function editSub(c) {
   c = c || { phone: "", name: "", district: "", national_address: "", map_url: "", sub: null };
   const s = c.sub || { plan: "garden", starts_on: t, ends_on: (Number(t.slice(0, 4)) + 1) + t.slice(4), visits_total: 12, visits_used: 0 };
   const on = !!c.sub?.live;
-  const d = openDlg(isNew ? "عميل جديد" : c.name || "عميل", `
+  const d = openDlg(isNew ? "عميل جديد" : `${c.code ? c.code + " · " : ""}${c.name || "عميل"}`, `
     <input type="hidden" name="sub_id" value="${esc(c.sub?.id || "")}">
     <label>جوال العميل<input name="phone" required inputmode="tel" class="num" value="${esc(localPhone(c.phone))}" placeholder="05XXXXXXXX" ${isNew ? "" : "readonly"}></label>
     <label>اسم العميل<input name="name" value="${esc(c.name === "عميل" ? "" : c.name || "")}"></label>
