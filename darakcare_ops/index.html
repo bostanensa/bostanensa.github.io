@@ -155,7 +155,7 @@ const API = "https://cpnrvasipnjylkbfftjg.supabase.co/functions/v1/api";
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const S = { tab: "today", calSec: "", calFrom: "", scope: "open", sections: [], products: [], staff: [], members: [], visits: [], subs: [] };
-const STATUS = { new: "جديد", awaiting_payment: "بانتظار الدفع", scheduled: "مجدول", onway: "في الطريق", arrived: "وصل الفريق", done: "منتهي", cancelled: "ملغي" };
+const STATUS = { new: "جديد", awaiting_payment: "بانتظار التأكيد", scheduled: "مؤكد", onway: "في الطريق", arrived: "وصل الفريق", done: "منتهي", cancelled: "ملغي" };
 const PLAN = { garden: "العناية بالحديقة", pest: "مكافحة الآفات" };
 const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
 const LANG = { ar: "عربي", ur: "أردو", en: "إنجليزي" };
@@ -278,10 +278,10 @@ async function viewToday() {
   const st = r.stats || {}, wait = r.waiting || [], vs = r.visits || [];
   S.visits = [...vs, ...wait.filter((w) => !vs.some((x) => x.id === w.id))];
   const wf = String(st.week_from || "");
-  const kpi = (big, label) => `<div class="kpi"><b class="num">${big}</b><span>${label}</span></div>`;
+  const kpi = (big, label, rtl) => `<div class="kpi"><b${rtl ? "" : ' class="num"'}>${big}</b><span>${label}</span></div>`;
   $("#tbody").innerHTML = `
     <div class="kpis">
-      ${kpi(`${Number(st.done || 0)} / ${Number(st.visits || 0)}`, "المنتهية من زيارات اليوم")}
+      ${kpi(`${Number(st.done || 0)} من ${Number(st.visits || 0)}`, "المنتهية من زيارات اليوم", true)}
       ${kpi(esc(money(st.paid_today)), "المدفوع اليوم")}
       ${kpi(esc(money(st.paid_week)), `المدفوع هالأسبوع${wf ? ` (من الأحد ${Number(wf.slice(8))}/${Number(wf.slice(5, 7))})` : ""}`)}
       ${kpi(esc(money(st.paid_month)), "المدفوع هالشهر")}
@@ -449,7 +449,12 @@ function editVisit(x, preset) {
       return r;
     }
     const p = S.products.find((q) => q.id === f.productId);
-    const r = await api("visits.save", { visit: { ...f, id: x.id, service: p ? p.name_ar : x.service || "" } });
+    // with no product the visit is named after its section ("زيارة اشتراك الحديقة"), not after a product it no longer has
+    const sec = secOf(f.sectionId);
+    const was = S.products.find((q) => q.id === x.productId);
+    const plain = sec ? `زيارة ${x.subscriptionId || f.useSubscription ? "اشتراك " : ""}${sec.name_ar}` : "";
+    const service = p ? p.name_ar : (!x.service || (was && x.service === was.name_ar) || S.products.some((q) => q.grants_plan && q.name_ar === x.service)) ? plain || x.service || "" : x.service;
+    const r = await api("visits.save", { visit: { ...f, id: x.id, service } });
     if (r.ok) {
       render();
       if (r.notify && !r.notify.sent) { alert("تم حفظ الطلب، لكن تأكيد الموعد لم يُرسل للعميل.\n" + r.notify.why); }
@@ -459,7 +464,8 @@ function editVisit(x, preset) {
   });
   const f = $("form", d);
   const fillProducts = () => {
-    const list = S.products.filter((p) => p.section_id === f.sectionId.value && (p.active || p.id === x.productId));
+    // a subscription product (it grants a plan) is sold from the customer's record, never booked as a visit
+    const list = S.products.filter((p) => p.section_id === f.sectionId.value && !p.grants_plan && (p.active || p.id === x.productId));
     f.productId.innerHTML = `<option value="">بدون</option>` + list.map((p) => `<option value="${p.id}" ${p.id === x.productId ? "selected" : ""}>${esc(p.name_ar)} (${money(p.price)})</option>`).join("");
   };
   const loadSlots = async () => {
