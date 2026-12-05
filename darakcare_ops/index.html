@@ -140,6 +140,14 @@ label textarea{min-height:72px;resize:vertical}
 .kpi{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
 .kpi b{display:block;font-size:22px;font-weight:600;line-height:1.35}
 .kpi span{color:var(--muted);font-size:13.5px}
+.kpi small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:0 18px;align-items:start}
+@media (max-width:900px){.two{grid-template-columns:1fr}}
+.wrow{display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+.wrow:last-child{border-bottom:0}
+.wrow b{font-weight:600;font-size:17px}
+.wrow small{grid-column:1 / -1;color:var(--muted);font-size:13px}
+.wrow.none{color:var(--muted)}.wrow.none b{font-weight:400}
 .notice{background:var(--warn-soft);color:var(--warn);border-radius:var(--r);padding:10px 14px;margin:0 0 8px;font-weight:500}
 .chat{max-height:420px;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:10px;background:var(--mist);border:1px solid var(--line);border-radius:var(--r)}
 .msg{max-width:82%;padding:7px 10px;border-radius:12px;background:var(--paper);border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere;font-size:14.5px;align-self:flex-start}
@@ -312,8 +320,8 @@ function useBoot(r) {
 async function boot() {
   // one request on open: the settings and, on the "today" tab, the day's figures with them
   const kept = keptBoot(), wantToday = S.tab === "today";
-  const req = batch([{ op: "boot" }, ...(wantToday ? [{ op: "today" }] : [])]);
-  if (wantToday) S.todayFirst = req.then((rs) => rs[1]);
+  const req = batch([{ op: "boot" }, ...(wantToday ? TODAY_CALLS : [])]);
+  if (wantToday) S.todayFirst = req.then((rs) => rs.slice(1));
   if (kept) { Object.assign(S, kept); shell(); render(); }
   const [r] = await req;
   if (!r.ok) return kept || r.error === "انتهت الجلسة" ? null : ($("#app").innerHTML = `<div class="gate"><b>دارك</b><p>${esc(r.error)}</p><button class="btn" onclick="location.reload()">إعادة المحاولة</button></div>`);
@@ -334,6 +342,14 @@ async function reload() {
 function render() { ({ today: viewToday, cal: viewCal, orders: viewOrders, sections: viewSections, products: viewProducts, subs: viewSubs, team: viewTeam, faq: viewFaq })[S.tab](); }
 
 // ---------- today: the day at a glance ----------
+// the today page counts visits in four groups; a section outside them is counted in the total only
+const VISIT_GROUPS = [
+  { name: "الحديقة", icon: "🌿", secs: ["garden", "irrig", "pest", "inspect", "supplies"] },
+  { name: "صيانة المنزل", icon: "🔧", secs: ["plumb"] },
+  { name: "التكييف", icon: "❄️", secs: ["ac"] },
+  { name: "السخان", icon: "🔥", secs: ["heater"] },
+];
+const TODAY_CALLS = [{ op: "today" }, { op: "visits.list", scope: "open" }];
 async function viewToday() {
   const v = $("#view");
   v.innerHTML = `<div class="bar"><h2>اليوم</h2><span class="hint">${esc(dayLabel(today()))}</span><button class="btn quiet" id="refresh">تحديث</button></div><div id="tbody"><div class="empty">جاري التحميل…</div></div>`;
@@ -342,26 +358,32 @@ async function viewToday() {
     const r = e.target.closest("[data-visit]");
     if (r) return editVisit(S.visits.find((x) => x.id === r.dataset.visit));
   };
-  const r = await (S.todayFirst || api("today"));
+  const [r, o] = await (S.todayFirst || batch(TODAY_CALLS));
   S.todayFirst = null;
   if (S.tab !== "today" || !$("#tbody")) return;
   if (!r.ok) return ($("#tbody").innerHTML = `<div class="empty">${esc(r.error || "تعذر التحميل")}</div>`);
-  const st = r.stats || {}, wait = r.waiting || [], vs = r.visits || [];
+  const wait = r.waiting || [], vs = r.visits || [];
   S.visits = [...vs, ...wait.filter((w) => !vs.some((x) => x.id === w.id))];
-  const wf = String(st.week_from || "");
-  const kpi = (big, label, rtl) => `<div class="kpi"><b${rtl ? "" : ' class="num"'}>${big}</b><span>${label}</span></div>`;
+  const live = vs.filter((x) => x.status !== "cancelled");
+  // the coming seven days, from the open orders
+  const open = o && o.ok ? (o.visits || []) : [];
+  const days = Array.from({ length: 7 }, (_, i) => addDays(today(), i + 1)).map((d) => ({ d, list: open.filter((x) => x.date === d) }));
+  const week = days.flatMap((x) => x.list);
+  const inGroup = (list, g) => list.filter((x) => g.secs.includes(x.sectionId)).length;
+  const kpi = (big, label, small = "") => `<div class="kpi"><b>${big}</b><span>${label}</span>${small ? `<small>${small}</small>` : ""}</div>`;
+  const parts = (list) => VISIT_GROUPS.map((g) => [g.name, inGroup(list, g)]).filter((x) => x[1]).map((x) => `${x[0]} ${x[1]}`).join(" · ");
   $("#tbody").innerHTML = `
     <div class="kpis">
-      ${kpi(`${Number(st.done || 0)} من ${Number(st.visits || 0)}`, "المنتهية من زيارات اليوم", true)}
-      ${kpi(esc(money(st.paid_today)), "المدفوع اليوم")}
-      ${kpi(esc(money(st.paid_week)), `المدفوع هالأسبوع${wf ? ` (من الأحد ${Number(wf.slice(8))}/${Number(wf.slice(5, 7))})` : ""}`)}
-      ${kpi(esc(money(st.paid_month)), "المدفوع هالشهر")}
-      ${kpi(esc(money(st.unpaid)), `غير المدفوع${Number(st.unpaid_n) ? ` (${Number(st.unpaid_n)} طلب)` : ""}`)}
+      ${kpi(`${live.filter((x) => x.status === "done").length} من ${live.length}`, "المنتهية من زيارات اليوم", `خلال 7 أيام: ${week.length}`)}
+      ${VISIT_GROUPS.map((g) => kpi(inGroup(live, g), `${g.icon} ${esc(g.name)} اليوم`, `خلال 7 أيام: ${inGroup(week, g)}`)).join("")}
     </div>
-    <p class="hint" style="margin:-6px 0 14px">المبالغ محسوبة بيوم تأكيد الدفع. الطلبات الملغاة وزيارات الاشتراك ما تدخل في المبالغ.</p>
     ${wait.length ? `<p class="notice">⚠ ${wait.length === 1 ? "طلب واحد" : wait.length + " طلبات"} بانتظار التأكيد. افتح الطلب وأكّد الدفع أو الاشتراك.</p><div class="list" style="margin-bottom:14px">${wait.map((x) => rowVisit(x).replace('<span class="t">', `<span class="t">${x.date && x.date !== today() ? esc(dayLabel(x.date).split("، ").pop()) + "<br>" : ""}`)).join("")}</div>` : ""}
-    <div class="day">زيارات اليوم (${vs.length})</div>
-    <div class="list">${vs.length ? vs.map(rowVisit).join("") : `<div class="empty"><b>لا توجد زيارات اليوم</b></div>`}</div>`;
+    <div class="two">
+      <div><div class="day">زيارات اليوم (${vs.length})</div>
+        <div class="list">${vs.length ? vs.map(rowVisit).join("") : `<div class="empty"><b>لا توجد زيارات اليوم</b></div>`}</div></div>
+      <div><div class="day">زيارات الأسبوع (${week.length})${o && !o.ok ? " · تعذر التحميل" : ""}</div>
+        <div class="list">${days.map((x, i) => `<div class="wrow${x.list.length ? "" : " none"}"><span>${esc(dayLabel(x.d))}${i === 0 && !dayLabel(x.d).startsWith("بكرة") ? " (بكرة)" : ""}</span><b class="num">${x.list.length}</b>${x.list.length ? `<small>${esc(parts(x.list))}</small>` : ""}</div>`).join("")}</div></div>
+    </div>`;
 }
 
 // ---------- booking calendar ----------
@@ -980,7 +1002,13 @@ function editTeam(t) {
   openDlg(t.id ? "تعديل الفريق" : "فريق جديد", `<input type="hidden" name="id" value="${esc(t.id || "")}"><label class="full">اسم الفريق<input name="name" required value="${esc(t.name)}" placeholder="فريق دارك 1"></label>
     <div class="full"><label>تخصص الفريق (الأقسام اللي ينفذها)</label><div class="days">${S.sections.filter((s) => s.has_slots).map((s) => `<label><input type="checkbox" name="trades" data-multi="1" value="${esc(s.id)}" ${t.id && s.team_id === t.id ? "checked" : ""}>${esc(s.name_ar)}</label>`).join("")}</div>
     <p class="hint">زيارات القسم تروح للفريق المخصص له فقط. القسم له فريق واحد، ولو اخترته هنا ينتقل لهذا الفريق.</p></div>
-    <label class="check full"><input type="checkbox" name="active" ${t.active ? "checked" : ""}>الفريق يعمل</label>`, `<button class="btn" value="save">حفظ</button>`, async (f) => {
+    <label class="check full"><input type="checkbox" name="active" ${t.active ? "checked" : ""}>الفريق يعمل</label>`, `<button class="btn" value="save">حفظ</button>${t.id ? `<button class="btn danger" value="remove" formnovalidate>حذف الفريق</button>` : ""}`, async (f, action) => {
+    if (action === "remove") {
+      if (!confirm("حذف هذا الفريق؟ أعضاؤه ينحذفون معه، وأقسامه تبقى بدون فريق لين تختار لها فريق.")) return "stay";
+      const r = await api("staff.remove", { id: t.id });
+      if (r.ok) { toast("تم الحذف"); reload(); }
+      return r;
+    }
     const r = await api("staff.save", { staff: { ...f, sections: f.trades || [] } });
     if (r.ok) { toast("تم الحفظ"); reload(); }
     return r;
