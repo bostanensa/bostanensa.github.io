@@ -183,7 +183,7 @@ function toast(t) {
   toast.t = setTimeout(() => (el.innerHTML = ""), 2600);
 }
 function gate(expired) {
-  try { if (expired) localStorage.removeItem("darak_ops_t"); } catch {}
+  try { if (expired) { localStorage.removeItem("darak_ops_t"); localStorage.removeItem("darak_ops_boot"); } } catch {}
   $("#app").innerHTML = `<div class="gate"><b>دارك</b><span>لراحة بالك وأكثر</span>
     <p>${expired ? "انتهت صلاحية رابط الدخول." : "هذه منصة عمليات دارك، والدخول برابط خاص."}</p>
     <p>افتح <span class="num">@darakcare_bot</span> في تلقرام وأرسل <span class="num">/panel</span> ثم اضغط «فتح المنصة».</p></div>`;
@@ -246,18 +246,40 @@ function shell() {
     <nav class="tabs" role="tablist">${TABS.map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${t}</button>`).join("")}</nav></header><main id="view"></main>`;
   $("nav.tabs").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) { S.tab = b.dataset.tab; shell(); render(); } };
 }
+// several read requests of one screen in one round trip; each call gets its own result back
+async function batch(calls) {
+  const r = await api("batch", { calls });
+  return r.ok && Array.isArray(r.results) ? r.results : calls.map(() => (r.ok ? { ok: false, error: "رد غير مفهوم من الخادم" } : r));
+}
+// sections, products, teams and settings are kept in this browser, so the page draws at once on the next open;
+// the fresh copy is fetched in the background and replaces the kept one
+const BOOT_KEY = "darak_ops_boot";
+const bootOf = (r) => ({ sections: r.sections || [], products: r.products || [], staff: r.staff || [], members: r.members || [], settings: r.settings || {} });
+function keptBoot() {
+  try { const c = JSON.parse(localStorage.getItem(BOOT_KEY) || "null"); return c && Array.isArray(c.sections) && Array.isArray(c.products) ? bootOf(c) : null; } catch { return null; }
+}
+function useBoot(r) {
+  const b = bootOf(r);
+  Object.assign(S, b);
+  try { localStorage.setItem(BOOT_KEY, JSON.stringify(b)); } catch {}
+}
 async function boot() {
-  // the "today" figures are asked for together with the settings, so opening the page waits for one round trip, not two
-  if (S.tab === "today") S.todayFirst = api("today");
-  const r = await api("boot");
-  if (!r.ok) return r.error === "انتهت الجلسة" ? null : ($("#app").innerHTML = `<div class="gate"><b>دارك</b><p>${esc(r.error)}</p><button class="btn" onclick="location.reload()">إعادة المحاولة</button></div>`);
-  Object.assign(S, { sections: r.sections, products: r.products, staff: r.staff, members: r.members, settings: r.settings || {} });
-  shell();
-  render();
+  // one request on open: the settings and, on the "today" tab, the day's figures with them
+  const kept = keptBoot(), wantToday = S.tab === "today";
+  const req = batch([{ op: "boot" }, ...(wantToday ? [{ op: "today" }] : [])]);
+  if (wantToday) S.todayFirst = req.then((rs) => rs[1]);
+  if (kept) { Object.assign(S, kept); shell(); render(); }
+  const [r] = await req;
+  if (!r.ok) return kept || r.error === "انتهت الجلسة" ? null : ($("#app").innerHTML = `<div class="gate"><b>دارك</b><p>${esc(r.error)}</p><button class="btn" onclick="location.reload()">إعادة المحاولة</button></div>`);
+  const changed = !kept || JSON.stringify(kept) !== JSON.stringify(bootOf(r));
+  useBoot(r);
+  if (!kept) { shell(); render(); }
+  // the kept copy was out of date: redraw the screens built from it, unless a form is open or the screen has moved on
+  else if (changed && ["cal", "sections", "products", "team"].includes(S.tab) && !$("#dlg").open) render();
 }
 async function reload() {
   const r = await api("boot");
-  if (r.ok) Object.assign(S, { sections: r.sections, products: r.products, staff: r.staff, members: r.members, settings: r.settings || {} });
+  if (r.ok) useBoot(r);
   render();
 }
 function render() { ({ today: viewToday, cal: viewCal, orders: viewOrders, sections: viewSections, products: viewProducts, subs: viewSubs, team: viewTeam, faq: viewFaq })[S.tab](); }
@@ -326,7 +348,7 @@ async function viewCal() {
     if (ad) return addSlot(ad.dataset.addt);
   };
   if (!sec) return ($("#cal").innerHTML = `<div class="list"><div class="empty"><b>لا يوجد قسم له مواعيد</b>فعّل المواعيد لقسم واحد على الأقل.<br><button class="btn ghost" id="toSec" style="margin-top:10px">فتح الأقسام والمواعيد</button></div></div>`);
-  const [r, c] = await Promise.all([api("visits.list", { from, to }), api("cal.slots", { sectionId: sec.id, from, to })]);
+  const [r, c] = await batch([{ op: "visits.list", from, to }, { op: "cal.slots", sectionId: sec.id, from, to }]);
   if (!r.ok || !c.ok) return ($("#cal").innerHTML = `<div class="empty">${esc(r.error || c.error)}</div>`);
   S.visits = r.visits;
   const live = r.visits.filter((x) => x.status !== "cancelled" && x.date);
@@ -606,34 +628,44 @@ async function viewSubs() {
   const v = $("#view");
   v.innerHTML = `<div class="bar"><h2>العملاء</h2><div class="chips">${[["all", "الكل"], ["subs", "المشتركون"]].map(([k, t]) => `<button class="chip" data-cf="${k}" aria-pressed="${(S.custFilter || "all") === k}">${t}</button>`).join("")}</div><button class="btn ghost" id="tpl">قالب Excel للمشتركين</button><label class="btn ghost" style="cursor:pointer">استيراد مشتركين<input id="file" type="file" accept=".xlsx,.xls,.csv" hidden></label><button class="btn" id="add">عميل جديد</button></div>
     <label style="display:block;margin-bottom:12px"><input id="cq" type="search" placeholder="ابحث بالاسم أو الرقم أو الجوال أو الحي" value="${esc(S.custQ || "")}"></label><div id="list"><div class="empty">جاري التحميل…</div></div>`;
+  let total = 0, subsN = 0, seq = 0, timer = 0;
+  // one page from the server: the search and the "subscribers" filter run in the database, 50 customers at a time
+  async function load(more) {
+    const my = ++seq;
+    const r = await api("customers.page", { q: (S.custQ || "").trim(), subs: S.custFilter === "subs", offset: more ? S.customers.length : 0, limit: 50 });
+    if (my !== seq || S.tab !== "subs" || !$("#list")) return;
+    if (!r.ok) return ($("#list").innerHTML = `<div class="empty">${esc(r.error)}</div>`);
+    S.customers = more ? [...S.customers, ...r.customers] : r.customers;
+    total = r.total; subsN = r.subs;
+    draw();
+  }
   v.onclick = (e) => {
     const f = e.target.closest("[data-cf]");
     if (f) { S.custFilter = f.dataset.cf; return viewSubs(); }
     const b = e.target.closest("[data-cust]");
     if (b) editSub(S.customers.find((c) => c.phone === b.dataset.cust));
+    if (e.target.id === "more") { e.target.disabled = true; e.target.textContent = "جاري التحميل…"; load(true); }
     if (e.target.id === "add") editSub(null);
     if (e.target.id === "tpl") template();
   };
   $("#file").onchange = (e) => importFile(e.target.files[0]);
-  const r = await api("customers.list");
-  if (!r.ok) return ($("#list").innerHTML = `<div class="empty">${esc(r.error)}</div>`);
-  S.customers = r.customers;
+  S.customers = [];
   const t = today();
   const draw = () => {
-    const q = (S.custQ || "").trim().toLowerCase(), digits = q.replace(/\D/g, "");
-    const rows = S.customers.filter((c) => (S.custFilter === "subs" ? c.sub?.live : true) && (!q || String(c.name || "").toLowerCase().includes(q) || String(c.code || "").toLowerCase().includes(q) || String(c.district || "").toLowerCase().includes(q) || (digits && localPhone(c.phone).includes(digits))));
+    const q = (S.custQ || "").trim(), rows = S.customers;
     if (!rows.length) return ($("#list").innerHTML = `<div class="list"><div class="empty"><b>${S.custFilter === "subs" ? "لا يوجد مشتركون" : "لا يوجد عملاء"}</b>${q ? "غيّر كلمة البحث." : "افتح أي عميل وعلّم «اشتراك ساري» عشان ينحسب له رصيد زيارات."}</div></div>`);
-    $("#list").innerHTML = `<div class="hint" style="margin-bottom:6px"><span class="num">${rows.length}</span> عميل، منهم <span class="num">${rows.filter((c) => c.sub?.live).length}</span> مشترك</div><div class="list scroll"><table><thead><tr><th>الرقم</th><th>العميل</th><th>الحي</th><th>الاشتراك</th><th>الرصيد</th><th>ينتهي</th><th></th></tr></thead><tbody>${rows.slice(0, 400).map((c) => {
+    $("#list").innerHTML = `<div class="hint" style="margin-bottom:6px"><span class="num">${total}</span> عميل، منهم <span class="num">${subsN}</span> مشترك${rows.length < total ? ` · المعروض <span class="num">${rows.length}</span>` : ""}</div><div class="list scroll"><table><thead><tr><th>الرقم</th><th>العميل</th><th>الحي</th><th>الاشتراك</th><th>الرصيد</th><th>ينتهي</th><th></th></tr></thead><tbody>${rows.map((c) => {
       const s = c.sub, left = s ? s.visits_total - s.visits_used : 0;
       return `<tr><td class="num">${esc(c.code || "")}</td><td>${esc(c.name)}<div class="hint num">${esc(localPhone(c.phone))}</div></td><td>${esc(c.district || "")}</td>
         <td>${s?.live ? `<span class="pill">${PLAN[s.plan]}</span>` : s ? `<span class="pill ${s.ends_on < t ? "bad" : "off"}">${s.ends_on < t ? "منتهي" : "موقوف"}</span>` : `<span class="hint">غير مشترك</span>`}</td>
         <td>${s?.live ? `<span class="num">${left}</span> من <span class="num">${s.visits_total}</span><div class="meter"><i style="width:${s.visits_total ? Math.round((left / s.visits_total) * 100) : 0}%"></i></div>` : ""}</td>
         <td>${s ? `<span class="num">${esc(s.ends_on)}</span>` : ""}</td>
         <td><button class="btn quiet" data-cust="${esc(c.phone)}">فتح</button></td></tr>`;
-    }).join("")}</tbody></table></div>`;
+    }).join("")}</tbody></table></div>${rows.length < total ? `<div style="text-align:center;margin-top:10px"><button class="btn ghost" id="more">المزيد (باقي <span class="num">${total - rows.length}</span>)</button></div>` : ""}`;
   };
-  $("#cq").oninput = (e) => { S.custQ = e.target.value; draw(); };
-  draw();
+  // the search waits for a short pause in typing, then asks the server
+  $("#cq").oninput = (e) => { S.custQ = e.target.value; clearTimeout(timer); timer = setTimeout(() => load(false), 300); };
+  load(false);
 }
 function editSub(c) {
   const isNew = !c;
@@ -654,31 +686,33 @@ function editSub(c) {
 }
 // the customer's record: every subscription and every order or product, newest first, with a way to add either
 async function custHistory(c, d) {
-  const [a, b] = await Promise.all([api("subs.list"), api("visits.list", {})]);
+  // the customer, their subscriptions, their orders and the last page of the chat come in one request
+  const r = await api("customers.record", { phone: c.phone });
   const box = $("#hist", d);
   if (!box) return;
-  const t = today();
-  const subs = (a.subs || []).filter((x) => x.phone === c.phone).sort((x, y) => (x.starts_on < y.starts_on ? 1 : -1));
-  const orders = (b.visits || []).filter((v) => v.phone === c.phone).sort((x, y) => ((x.date || x.created) < (y.date || y.created) ? 1 : -1));
+  if (!r.ok) return (box.innerHTML = `<p class="hint">${esc(r.error || "تعذر تحميل السجل")}</p>`);
+  const t = today(), full = r.customer || c;
+  const subs = (r.subs || []).slice().sort((x, y) => (x.starts_on < y.starts_on ? 1 : -1));
+  const orders = (r.visits || []).slice().sort((x, y) => ((x.date || x.created) < (y.date || y.created) ? 1 : -1));
   const state = (x) => (!x.active ? "موقوف" : x.ends_on < t ? "منتهي" : "ساري");
   box.innerHTML = `
     <div class="bar" style="margin-top:6px"><h4 style="margin:0;margin-inline-end:auto">الاشتراكات</h4><button type="button" class="btn quiet" id="addSub">＋ إضافة اشتراك</button></div>
     ${subs.length ? `<div class="list scroll"><table><thead><tr><th>النوع</th><th>الفترة</th><th>الرصيد</th><th>الحالة</th><th></th></tr></thead><tbody>${subs.map((x, i) => `<tr><td>${esc(PLAN[x.plan] || x.plan)}</td><td class="num">${esc(x.starts_on)} ← ${esc(x.ends_on)}</td><td class="num">${x.visits_total - x.visits_used} من ${x.visits_total}</td><td>${state(x)}</td><td><button type="button" class="btn quiet" data-sub="${i}">تعديل</button></td></tr>`).join("")}</tbody></table></div>` : `<p class="hint">لا يوجد اشتراك مسجل.</p>`}
     <div class="bar" style="margin-top:14px"><h4 style="margin:0;margin-inline-end:auto">المنتجات والطلبات</h4><button type="button" class="btn quiet" id="addProd">＋ إضافة منتج</button></div>
     ${orders.length ? `<div class="list scroll"><table><thead><tr><th>الطلب</th><th>المنتج أو الخدمة</th><th>التاريخ</th><th>الحالة</th><th>المبلغ</th></tr></thead><tbody>${orders.map((v) => `<tr><td class="num">#${v.no}</td><td>${esc(v.service || "")}</td><td class="num">${esc(v.date || String(v.created || "").slice(0, 10))}</td><td>${esc(STATUS[v.status] || v.status)}</td><td class="num">${v.subscriptionId ? "من الاشتراك" : `${v.price} ر.س${v.paid ? " · مدفوع" : " · غير مدفوع"}`}</td></tr>`).join("")}</tbody></table></div>` : `<p class="hint">لا توجد طلبات مسجلة.</p>`}`;
-  if (c.note) box.insertAdjacentHTML("afterbegin", `<p class="hint" style="margin:6px 0 0"><b>ملاحظة:</b> ${esc(c.note)}</p>`);
-  const old = (Array.isArray(c.purchases) ? c.purchases : []).slice().reverse();
-  if (old.length) box.insertAdjacentHTML("beforeend", `<div class="bar" style="margin-top:14px"><h4 style="margin:0;margin-inline-end:auto">مشتريات سلة السابقة (${old.length})</h4>${c.salla_visits ? `<span class="hint">الزيارات المنفذة: ${c.salla_visits}</span>` : ""}</div>
+  if (full.note) box.insertAdjacentHTML("afterbegin", `<p class="hint" style="margin:6px 0 0"><b>ملاحظة:</b> ${esc(full.note)}</p>`);
+  const old = (Array.isArray(full.purchases) ? full.purchases : []).slice().reverse();
+  if (old.length) box.insertAdjacentHTML("beforeend", `<div class="bar" style="margin-top:14px"><h4 style="margin:0;margin-inline-end:auto">مشتريات سلة السابقة (${old.length})</h4>${full.salla_visits ? `<span class="hint">الزيارات المنفذة: ${full.salla_visits}</span>` : ""}</div>
     <div class="list scroll" style="max-height:260px;overflow:auto"><table><thead><tr><th>التاريخ</th><th>المنتج</th><th>الكمية</th><th>رقم الطلب</th><th>الحالة</th></tr></thead><tbody>${old.map((x) => `<tr><td class="num">${esc(x.d)}</td><td>${esc(x.n)}</td><td class="num">${esc(x.q)}</td><td class="num">${esc(x.o)}</td><td>${esc(x.s)}</td></tr>`).join("")}</tbody></table></div>`);
   box.insertAdjacentHTML("beforeend", `<div class="bar" style="margin-top:14px"><h4 style="margin:0;margin-inline-end:auto">المحادثة</h4><span class="hint">واتساب دارك · للإدارة فقط</span></div><div id="chat"><p class="hint">جاري تحميل المحادثة…</p></div>`);
-  custChat(c, box);
+  custChat(c, box, r.chat);
   $("#addSub", box).onclick = () => subForm(c, null);
   $("#addProd", box).onclick = () => prodForm(c);
   box.querySelectorAll("[data-sub]").forEach((el) => (el.onclick = () => subForm(c, subs[Number(el.dataset.sub)])));
 }
 // the WhatsApp chat with the customer on Darak's number: what they wrote, the bot's replies and the office's own replies from the app,
 // oldest at the top, the last 100 first with a button for older ones
-async function custChat(c, box) {
+async function custChat(c, box, firstPage) {
   const el = $("#chat", box);
   if (!el) return;
   const all = [];
@@ -703,7 +737,8 @@ async function custChat(c, box) {
   };
   async function load(older) {
     const first = all[0];
-    const r = await api("customers.chat", { phone: c.phone, ...(older && first ? { beforeAt: first.created_at, beforeId: first.id } : {}) });
+    // the newest page arrived with the record; only older pages are asked for
+    const r = !older && firstPage ? firstPage : await api("customers.chat", { phone: c.phone, ...(older && first ? { beforeAt: first.created_at, beforeId: first.id } : {}) });
     if (!$("#chat", box)) return;
     if (!r.ok) return (el.innerHTML = `<p class="hint">${esc(r.error || "تعذر تحميل المحادثة")}</p>`);
     all.unshift(...(r.messages || []).slice().reverse());
