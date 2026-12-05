@@ -18,7 +18,7 @@
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;scrollbar-gutter:stable}
 body{margin:0;background:var(--mist);color:var(--ink);font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;font-size:16px;line-height:1.6}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -36,7 +36,7 @@ nav.tabs::-webkit-scrollbar{display:none}
 nav.tabs button{background:none;border:0;color:#CFE0D6;padding:10px 14px;border-bottom:3px solid transparent;white-space:nowrap;font-weight:500}
 nav.tabs button[aria-selected=true]{color:#fff;border-bottom-color:var(--gold)}
 
-main{max-width:980px;margin:0 auto;padding:18px 16px 80px}
+main{max-width:980px;margin:0 auto;padding:18px 16px 80px;min-height:60vh}
 .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
 .bar h2{font-size:20px;font-weight:600;margin:0;margin-inline-end:auto}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
@@ -78,11 +78,18 @@ tr:last-child td{border-bottom:0}
 .meter{height:6px;background:var(--leaf);border-radius:3px;min-width:70px;overflow:hidden}
 .meter i{display:block;height:100%;background:var(--green)}
 
-dialog{border:0;border-radius:14px;padding:0;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);color:var(--ink)}
+/* a form window: the title and the buttons stay in place and only the fields scroll. Its height follows the part of the
+   screen that is really visible (--vvh is kept by the script: the browser bar and the keyboard both shrink it) */
+dialog{border:0;border-radius:14px;padding:0;width:min(560px,calc(100vw - 24px));max-width:calc(100% - 16px);height:auto;max-height:calc(100vh - 24px);max-height:calc(var(--vvh,100dvh) - 24px);overflow:hidden;color:var(--ink)}
+dialog[open]{display:flex;flex-direction:column}
+dialog.kb{margin-top:calc(var(--vvt,0px) + 12px);margin-bottom:auto}
 dialog::backdrop{background:rgba(15,61,46,.45)}
-dialog form{display:flex;flex-direction:column;max-height:calc(100dvh - 24px)}
-dialog h3{margin:0;padding:16px 18px;font-size:18px;font-weight:600;border-bottom:1px solid var(--line)}
-.body{padding:16px 18px;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+dialog form{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+dialog h3{flex:none;margin:0;padding:16px 18px;font-size:18px;font-weight:600;border-bottom:1px solid var(--line)}
+.body{flex:1 1 auto;min-height:0;padding:16px 18px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:start}
+/* the page behind an open window does not move */
+html.locked,html.locked body{overflow:hidden}
+html.locked body{overscroll-behavior:none}
 .body .full{grid-column:1 / -1}
 label{display:block;font-size:14px;color:var(--muted)}
 label input,label select,label textarea{display:block;width:100%;margin-top:4px;border:1px solid var(--line);border-radius:8px;padding:9px 10px;background:var(--paper);color:var(--ink)}
@@ -94,7 +101,7 @@ label textarea{min-height:72px;resize:vertical}
 .days input{width:16px;height:16px;margin:0}
 .hint{font-size:13.5px;color:var(--muted)}
 .err{color:var(--danger);font-size:14px;min-height:1.3em}
-.foot{display:flex;gap:8px;padding:12px 18px;border-top:1px solid var(--line);flex-wrap:wrap}
+.foot{flex:none;display:flex;gap:8px;padding:12px 18px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);flex-wrap:wrap;background:var(--paper)}
 .foot .sp{margin-inline-start:auto}
 .slots{display:flex;gap:6px;flex-wrap:wrap}
 .slots button{border:1px solid var(--line);background:var(--paper);border-radius:8px;padding:6px 12px}
@@ -141,7 +148,17 @@ label textarea{min-height:72px;resize:vertical}
 .msg small{display:block;color:var(--muted);font-size:12px;margin-bottom:2px}
 .msg.failed{border-color:var(--danger)}
 .chat .sep{align-self:center;font-size:12.5px;color:var(--muted);padding:2px 0}
-@media (max-width:560px){.body{grid-template-columns:1fr}.row .t{min-width:46px}}
+.brand i em{font-style:normal;margin-inline-start:10px;white-space:nowrap}
+.brand i em::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#7BD9A0;margin-inline-end:5px}
+.brand i em.late::before{background:#F0B94A}
+header.top .brand,header.top nav.tabs{max-width:1148px;margin-inline:auto}
+main{padding-bottom:calc(80px + env(safe-area-inset-bottom,0px))}
+@media (max-width:560px){.body{grid-template-columns:1fr}.row .t{min-width:46px}
+  dialog{width:calc(100vw - 16px);max-height:calc(100vh - 16px);max-height:calc(var(--vvh,100dvh) - 16px)}
+  dialog h3{padding:12px 16px;font-size:17px}.body{padding:14px 16px}
+  .foot{padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}.foot .btn{padding:8px 12px}}
+/* a computer screen: a wider page and wider form windows */
+@media (min-width:1100px){main{max-width:1180px;padding-inline:24px}dialog{width:min(720px,calc(100vw - 48px))}.kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}}
 </style>
 </head>
 <body>
@@ -236,13 +253,42 @@ function openDlg(title, body, foot, onSubmit) {
     else if (r !== "stay") d.close();
   };
   d.showModal();
+  $(".body", d).scrollTop = 0;
+  lockPage(true);
   return d;
 }
+// the part of the screen that is really visible: a phone's browser bar and its keyboard both make it smaller than the page.
+// Form windows are sized to it, and while the keyboard is up the window sits at the top of what is left.
+function fitScreen() {
+  const vv = window.visualViewport, h = vv ? vv.height : window.innerHeight;
+  document.documentElement.style.setProperty("--vvh", `${Math.round(h)}px`);
+  document.documentElement.style.setProperty("--vvt", `${Math.round(vv ? vv.offsetTop : 0)}px`);
+  const d = $("#dlg");
+  if (d) d.classList.toggle("kb", !!vv && window.innerHeight - h > 120);
+}
+fitScreen();
+if (window.visualViewport) { visualViewport.addEventListener("resize", fitScreen); visualViewport.addEventListener("scroll", fitScreen); }
+window.addEventListener("resize", fitScreen);
+window.addEventListener("orientationchange", fitScreen);
+// while a form window is open the page behind it stays where it is
+function lockPage(on) { document.documentElement.classList.toggle("locked", on); }
+$("#dlg").addEventListener("close", () => lockPage(false));
+// a field hidden by the keyboard is brought into view inside the window (the page itself never moves)
+$("#dlg").addEventListener("focusin", (e) => { if (e.target.matches("input,select,textarea")) setTimeout(() => e.target.scrollIntoView({ block: "nearest" }), 250); });
+// the system pulse (a light request every 5 minutes, see settings.pulse): when it last answered
+function pulseText() {
+  const p = S.settings?.pulse, at = p?.ok_at ? new Date(p.ok_at) : null;
+  if (!at || isNaN(at)) return "";
+  const late = (p.fails || 0) >= 2 || Date.now() - at.getTime() > 20 * 60000;
+  const t = at.toLocaleTimeString("ar-SA-u-nu-latn", { timeZone: "Asia/Riyadh", hour: "numeric", minute: "2-digit" });
+  return `<em class="${late ? "late" : ""}" title="نبضة النظام كل 5 دقائق">${late ? "آخر نبضة" : "النظام حي ·"} ${esc(t)}</em>`;
+}
+function pulseDraw() { const i = $(".brand i"); if (i) i.innerHTML = "منصة العمليات" + pulseText(); }
 
 // ---------- shell ----------
 const TABS = [["today", "اليوم"], ["cal", "الحجز والتقويم"], ["orders", "الطلبات"], ["sections", "الأقسام والمواعيد"], ["products", "المنتجات"], ["subs", "العملاء"], ["team", "الفريق"], ["faq", "الردود الجاهزة"]];
 function shell() {
-  $("#app").innerHTML = `<header class="top"><div class="brand"><b>دارك</b><span>لراحة بالك وأكثر</span><i>منصة العمليات</i></div>
+  $("#app").innerHTML = `<header class="top"><div class="brand"><b>دارك</b><span>لراحة بالك وأكثر</span><i>منصة العمليات${pulseText()}</i></div>
     <nav class="tabs" role="tablist">${TABS.map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${t}</button>`).join("")}</nav></header><main id="view"></main>`;
   $("nav.tabs").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) { S.tab = b.dataset.tab; shell(); render(); } };
 }
@@ -271,8 +317,11 @@ async function boot() {
   if (kept) { Object.assign(S, kept); shell(); render(); }
   const [r] = await req;
   if (!r.ok) return kept || r.error === "انتهت الجلسة" ? null : ($("#app").innerHTML = `<div class="gate"><b>دارك</b><p>${esc(r.error)}</p><button class="btn" onclick="location.reload()">إعادة المحاولة</button></div>`);
-  const changed = !kept || JSON.stringify(kept) !== JSON.stringify(bootOf(r));
+  // the pulse time changes every few minutes and is not a reason to redraw a screen
+  const steady = (b) => JSON.stringify({ ...b, settings: { ...b.settings, pulse: null } });
+  const changed = !kept || steady(kept) !== steady(bootOf(r));
   useBoot(r);
+  pulseDraw();
   if (!kept) { shell(); render(); }
   // the kept copy was out of date: redraw the screens built from it, unless a form is open or the screen has moved on
   else if (changed && ["cal", "sections", "products", "team"].includes(S.tab) && !$("#dlg").open) render();
