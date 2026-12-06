@@ -774,7 +774,7 @@ async function custHistory(c, d) {
   const state = (x) => (!x.active ? "موقوف" : x.ends_on < t ? "منتهي" : "ساري");
   box.innerHTML = `
     <div class="bar" style="margin-top:6px"><h4 style="margin:0;margin-inline-end:auto">الاشتراكات</h4><button type="button" class="btn quiet" id="addSub">＋ إضافة اشتراك</button></div>
-    ${subs.length ? `<div class="list scroll"><table><thead><tr><th>النوع</th><th>الفترة</th><th>الرصيد</th><th>الحالة</th><th></th></tr></thead><tbody>${subs.map((x, i) => `<tr><td>${esc(PLAN[x.plan] || x.plan)}</td><td class="num">${esc(x.starts_on)} ← ${esc(x.ends_on)}</td><td class="num">${x.visits_total - x.visits_used} من ${x.visits_total}</td><td>${state(x)}</td><td><button type="button" class="btn quiet" data-sub="${i}">تعديل</button></td></tr>`).join("")}</tbody></table></div>` : `<p class="hint">لا يوجد اشتراك مسجل.</p>`}
+    ${subs.length ? `<div class="list scroll"><table><thead><tr><th>النوع</th><th>الفترة</th><th>الرصيد</th><th>الحالة</th><th></th></tr></thead><tbody>${subs.map((x, i) => `<tr><td>${esc(PLAN[x.plan] || x.plan)}${x.national_address ? `<br><span class="hint num">🏠 ${esc(x.national_address)}</span>` : ""}</td><td class="num">${esc(x.starts_on)} ← ${esc(x.ends_on)}</td><td class="num">${x.visits_total - x.visits_used} من ${x.visits_total}</td><td>${state(x)}</td><td><button type="button" class="btn quiet" data-sub="${i}">تعديل</button></td></tr>`).join("")}</tbody></table></div>` : `<p class="hint">لا يوجد اشتراك مسجل.</p>`}
     <div class="bar" style="margin-top:14px"><h4 style="margin:0;margin-inline-end:auto">المنتجات والطلبات</h4><button type="button" class="btn quiet" id="addProd">＋ إضافة منتج</button></div>
     ${orders.length ? `<div class="list scroll"><table><thead><tr><th>الطلب</th><th>المنتج أو الخدمة</th><th>التاريخ</th><th>الحالة</th><th>المبلغ</th></tr></thead><tbody>${orders.map((v) => `<tr><td class="num">#${v.no}</td><td>${esc(v.service || "")}</td><td class="num">${esc(v.date || String(v.created || "").slice(0, 10))}</td><td>${esc(STATUS[v.status] || v.status)}</td><td class="num">${v.subscriptionId ? "من الاشتراك" : `${v.price} ر.س${v.paid ? " · مدفوع" : " · غير مدفوع"}`}</td></tr>`).join("")}</tbody></table></div>` : `<p class="hint">لا توجد طلبات مسجلة.</p>`}`;
   if (full.note) box.insertAdjacentHTML("afterbegin", `<p class="hint" style="margin:6px 0 0"><b>ملاحظة:</b> ${esc(full.note)}</p>`);
@@ -837,6 +837,7 @@ function subForm(c, x) {
     <label>عدد الزيارات<input name="visits_total" inputmode="numeric" class="num" value="${esc(s.visits_total)}"></label>
     <label>المستخدم منها<input name="visits_used" inputmode="numeric" class="num" value="${esc(s.visits_used)}"></label>
     <label class="full">تاريخ آخر زيارة<input name="last_visit_on" type="date" value="${esc(s.last_visit_on || "")}"><span class="hint">اتركه فارغاً إذا لم يزر بعد.</span></label>
+    <label class="full">العنوان الوطني للمنزل<input name="national_address" class="num" placeholder="RUHA1234" value="${esc(s.national_address || "")}"><span class="hint">إذا انكتب، الاشتراك يتبع المنزل: أي رقم عنوانه الوطني نفس هذا يحجز منه. إذا انتقل العميل غيّره هنا، أو غيّر عنوانه في ملفه وينتقل الاشتراك معه. فارغ = الاشتراك على الرقم فقط.</span></label>
     <label class="check full"><input type="checkbox" name="active" ${s.active !== false ? "checked" : ""}>اشتراك ساري (ينحسب له رصيد زيارات ويحجز منه في الواتساب)</label>`,
     `<button class="btn" value="save">حفظ</button>${x ? `<button class="btn danger" value="remove">حذف الاشتراك</button>` : ""}<button class="btn quiet" value="back">رجوع للعميل</button>`, async (f, which) => {
       if (which === "back") { setTimeout(back); return; }
@@ -846,7 +847,7 @@ function subForm(c, x) {
         if (r.ok) { toast("تم حذف الاشتراك"); setTimeout(back); }
         return r;
       }
-      const r = await api("subs.save", { sub: { id: f.id, phone: c.phone, plan: f.plan, order_no: f.order_no, starts_on: f.starts_on, ends_on: f.ends_on, visits_total: f.visits_total, visits_used: f.visits_used, last_visit_on: f.last_visit_on, active: !!f.active } });
+      const r = await api("subs.save", { sub: { id: f.id, phone: c.phone, plan: f.plan, order_no: f.order_no, starts_on: f.starts_on, ends_on: f.ends_on, visits_total: f.visits_total, visits_used: f.visits_used, last_visit_on: f.last_visit_on, national_address: f.national_address, active: !!f.active } });
       if (r.ok) { toast("تم حفظ الاشتراك"); setTimeout(back); }
       return r;
     });
