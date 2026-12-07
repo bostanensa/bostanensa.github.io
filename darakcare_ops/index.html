@@ -619,11 +619,13 @@ function editVisit(x, preset) {
 }
 
 // ---------- sections ----------
+// a section's teams in order of priority (the booking goes to the first free one)
+const secTeams = (s) => (Array.isArray(s?.teams) ? s.teams : s?.team_id ? [s.team_id] : []);
 function viewSections() {
   $("#view").innerHTML = `<div class="bar"><h2>الأقسام والمواعيد</h2><button class="btn" id="add">قسم جديد</button></div>
     <p class="hint">كل قسم له أيامه وأوقاته. الأقسام التي ينفذها نفس الفريق لا تُحجز في نفس الوقت مرتين.</p>` + S.sections.map((s) => `
     <div class="card"><h3>${esc((s.emoji || "") + " " + s.name_ar)} ${s.active ? "" : `<span class="pill off">موقوف</span>`} <small>${S.products.filter((p) => p.section_id === s.id && p.active).length} منتج</small></h3>
-      <div class="meta">${s.has_slots ? `${(s.days || []).length ? (s.days || []).map((d) => DAYS[d]).join("، ") : "لم تحدد الأيام"}<br>${(s.slots || []).length ? (s.slots || []).map(time12).join("، ") : "لم تحدد الأوقات بعد"} · ${teamOf(s.team_id) ? esc(teamOf(s.team_id).name) : "بدون فريق"}` : "منتجات فقط، بدون مواعيد"}</div>
+      <div class="meta">${s.has_slots ? `${(s.days || []).length ? (s.days || []).map((d) => DAYS[d]).join("، ") : "لم تحدد الأيام"}<br>${(s.slots || []).length ? (s.slots || []).map(time12).join("، ") : "لم تحدد الأوقات بعد"} · ${secTeams(s).length ? secTeams(s).map((id) => esc(teamOf(id)?.name || "")).join(" ← ") : "بدون فريق"}${s.slot_cap ? ` · ${s.slot_cap} لكل موعد` : ""}` : "منتجات فقط، بدون مواعيد"}</div>
       <div class="acts"><button class="btn ghost" data-sec="${s.id}">تعديل</button></div></div>`).join("");
   $("#view").onclick = (e) => {
     const b = e.target.closest("[data-sec]");
@@ -647,7 +649,8 @@ function editSection(s) {
     <label>بالعربي<input name="task_ar" value="${esc(s.task_ar || "")}" placeholder="تنظيف مكيفات"></label>
     <label>English<input name="task_en" dir="ltr" value="${esc(s.task_en || "")}" placeholder="AC cleaning"></label>
     <label>اردو<input name="task_ur" value="${esc(s.task_ur || "")}"></label>
-    <label>الفريق المنفذ<select name="team_id"><option value="">بدون</option>${S.staff.map((t) => `<option value="${t.id}" ${t.id === s.team_id ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></label>
+    <div class="full"><label>الفرق المنفذة بالترتيب</label><div class="days">${S.staff.map((t) => { const n = secTeams(s).indexOf(t.id) + 1; return `<label>${esc(t.name)} <select name="tp_${t.id}">${["", ...S.staff.map((_, i) => String(i + 1))].map((v) => `<option value="${v}" ${String(n || "") === v ? "selected" : ""}>${v || "—"}</option>`).join("")}</select></label>`; }).join("")}</div></div>
+    <label>عدد الزيارات لكل موعد<input name="slot_cap" inputmode="numeric" class="num" value="${esc(s.slot_cap || "")}" placeholder="حسب عدد الفرق"></label>
     <label>الترتيب في القائمة<input name="sort" inputmode="numeric" class="num" value="${esc(s.sort)}"></label>
     <label class="check full"><input type="checkbox" name="active" ${s.active ? "checked" : ""}>القسم ظاهر للعملاء</label>`,
     `<button class="btn" value="save">حفظ</button>`, async (f) => {
@@ -662,7 +665,11 @@ function editSection(s) {
         if (ts.length) day_slots[i] = ts;
         delete f["ds" + i];
       }
-      const r = await api("sections.save", { section: { ...f, days: (f.days || []).map(Number), slots, day_slots } });
+      const picked = S.staff.map((t) => [t.id, Number(f["tp_" + t.id] || 0)]).filter((x) => x[1] > 0);
+      S.staff.forEach((t) => delete f["tp_" + t.id]);
+      if (new Set(picked.map((x) => x[1])).size !== picked.length) return { ok: false, error: "رقم الترتيب مكرر لأكثر من فريق" };
+      const teams = picked.sort((a, b) => a[1] - b[1]).map((x) => x[0]);
+      const r = await api("sections.save", { section: { ...f, teams, days: (f.days || []).map(Number), slots, day_slots } });
       if (r.ok) { toast("تم الحفظ"); reload(); }
       return r;
     });
@@ -1046,7 +1053,7 @@ function teamTeams() {
   if (!S.staff.length) return `<div class="list"><div class="empty"><b>لا يوجد فريق بعد</b></div></div>`;
   return S.staff.map((t) => {
     const mem = S.members.filter((m) => m.staff_id === t.id), party = resParty(t.contractor_id);
-    const own = S.sections.filter((x) => x.team_id === t.id), secs = own.map((x) => x.name_ar);
+    const own = S.sections.filter((x) => secTeams(x).includes(t.id)), secs = own.map((x) => x.name_ar);
     const groups = VISIT_GROUPS.filter((g) => own.some((x) => g.secs.includes(x.id)));
     const bosses = groups.flatMap((g) => managers().filter((m) => (m.depts || []).includes(g.key)).map((m) => `مدير ${g.name}: ${m.name || localPhone(m.phone)}`));
     return `<div class="card"><h3>${esc(t.name)} ${t.active ? "" : `<span class="pill off">موقوف</span>`} ${party ? `<span class="pill">${esc(party.name)} · ${KIND[party.kind] || ""}</span>` : ""}</h3>
@@ -1205,8 +1212,7 @@ function editManager(i) {
 function editTeam(t) {
   t = t || { name: "", active: true };
   openDlg(t.id ? "تعديل الفريق" : "فريق جديد", `<input type="hidden" name="id" value="${esc(t.id || "")}"><label class="full">اسم الفريق<input name="name" required value="${esc(t.name)}" placeholder="فريق دارك 1"></label>
-    <div class="full"><label>تخصص الفريق (الأقسام اللي ينفذها)</label><div class="days">${S.sections.filter((s) => s.has_slots).map((s) => `<label><input type="checkbox" name="trades" data-multi="1" value="${esc(s.id)}" ${t.id && s.team_id === t.id ? "checked" : ""}>${esc(s.name_ar)}</label>`).join("")}</div>
-    <p class="hint">زيارات القسم تروح للفريق المخصص له فقط. القسم له فريق واحد، ولو اخترته هنا ينتقل لهذا الفريق.</p></div>
+    <div class="full"><label>تخصص الفريق (الأقسام اللي ينفذها)</label><div class="days">${S.sections.filter((s) => s.has_slots).map((s) => `<label><input type="checkbox" name="trades" data-multi="1" value="${esc(s.id)}" ${t.id && secTeams(s).includes(t.id) ? "checked" : ""}>${esc(s.name_ar)}</label>`).join("")}</div></div>
     ${S.res ? `<label class="full">الجهة المسؤولة<select name="contractor_id"><option value="">—</option>${(S.res.contractors || []).filter((k) => k.active || k.id === t.contractor_id).map((k) => `<option value="${k.id}" ${k.id === t.contractor_id ? "selected" : ""}>${esc(k.name)} · ${KIND[k.kind] || ""}</option>`).join("")}</select></label>` : ""}
     <label class="check full"><input type="checkbox" name="active" ${t.active ? "checked" : ""}>الفريق يعمل</label>`, `<button class="btn" value="save">حفظ</button>${t.id ? `<button class="btn danger" value="remove" formnovalidate>حذف الفريق</button>` : ""}`, async (f, action) => {
     if (action === "remove") {
