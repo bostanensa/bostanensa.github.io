@@ -355,6 +355,7 @@ async function viewToday() {
   v.innerHTML = `<div class="bar"><h2>اليوم</h2><span class="hint">${esc(dayLabel(today()))}</span><button class="btn quiet" id="refresh">تحديث</button></div><div id="tbody"><div class="empty">جاري التحميل…</div></div>`;
   v.onclick = (e) => {
     if (e.target.id === "refresh") return viewToday();
+    if (e.target.closest("#rbOpen")) return rebookDlg();
     const r = e.target.closest("[data-visit]");
     if (r) return editVisit(S.visits.find((x) => x.id === r.dataset.visit));
   };
@@ -377,6 +378,7 @@ async function viewToday() {
       ${kpi(`${live.filter((x) => x.status === "done").length} من ${live.length}`, "المنتهية من زيارات اليوم", `خلال 7 أيام: ${week.length}`)}
       ${VISIT_GROUPS.map((g) => kpi(inGroup(live, g), `${g.icon} ${esc(g.name)} اليوم`, `خلال 7 أيام: ${inGroup(week, g)}`)).join("")}
     </div>
+    <div id="rbCard"></div>
     ${wait.length ? `<p class="notice">⚠ ${wait.length === 1 ? "طلب واحد" : wait.length + " طلبات"} بانتظار التأكيد. افتح الطلب وأكّد الدفع أو الاشتراك.</p><div class="list" style="margin-bottom:14px">${wait.map((x) => rowVisit(x).replace('<span class="t">', `<span class="t">${x.date && x.date !== today() ? esc(dayLabel(x.date).split("، ").pop()) + "<br>" : ""}`)).join("")}</div>` : ""}
     <div class="two">
       <div><div class="day">زيارات اليوم (${vs.length})</div>
@@ -384,6 +386,21 @@ async function viewToday() {
       <div><div class="day">زيارات الأسبوع (${week.length})${o && !o.ok ? " · تعذر التحميل" : ""}</div>
         <div class="list">${days.map((x, i) => `<div class="wrow${x.list.length ? "" : " none"}"><span>${esc(dayLabel(x.d))}${i === 0 && !dayLabel(x.d).startsWith("بكرة") ? " (بكرة)" : ""}</span><b class="num">${x.list.length}</b>${x.list.length ? `<small>${esc(parts(x.list))}</small>` : ""}</div>`).join("")}</div></div>
     </div>`;
+  rebookCard();
+}
+// the booking reminder at a glance on the today page; the button opens its window
+async function rebookCard() {
+  const r = await api("rebook.get");
+  const box = $("#rbCard");
+  if (!box || !r.ok) return;
+  const st = r.settings || {}, log = r.log || [], cut = Date.now() - Number(st.follow_days || 5) * 86400000;
+  const week = log.filter((x) => Date.parse(x.sent_at) > Date.now() - 7 * 86400000);
+  const late = log.filter((x) => !x.booked && x.status === "sent" && Date.parse(x.sent_at) < cut).length;
+  const n = (v, t) => `<span><b class="num">${v}</b> ${t}</span>`;
+  box.innerHTML = `<div class="card" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin:0 0 14px">
+    <b>🔔 تذكير الحجز</b><span class="pill ${st.enabled ? "" : "off"}">${st.enabled ? "شغال" : "موقوف"}</span>
+    ${n((r.due || []).length, "مستحق")}${n(week.length, "انرسل هالأسبوع")}${n(week.filter((x) => x.booked).length, "حجزوا")}${n(late, "ما حجزوا")}
+    <button class="btn ghost" id="rbOpen" style="margin-inline-start:auto">فتح</button></div>`;
 }
 
 // ---------- booking calendar ----------
@@ -839,7 +856,7 @@ function subForm(c, x) {
     <label>المستخدم منها<input name="visits_used" inputmode="numeric" class="num" value="${esc(s.visits_used)}"></label>
     <label class="full">تاريخ آخر زيارة<input name="last_visit_on" type="date" value="${esc(s.last_visit_on || "")}"><span class="hint">اتركه فارغاً إذا لم يزر بعد.</span></label>
     <label class="full">العنوان الوطني للمنزل<input name="national_address" class="num" placeholder="RUHA1234" value="${esc(s.national_address || "")}"><span class="hint">إذا انكتب، الاشتراك يتبع المنزل: أي رقم عنوانه الوطني نفس هذا يحجز منه. إذا انتقل العميل غيّره هنا، أو غيّر عنوانه في ملفه وينتقل الاشتراك معه. فارغ = الاشتراك على الرقم فقط.</span></label>
-    <label class="check full"><input type="checkbox" name="no_rebook" ${s.no_rebook ? "checked" : ""}>لا ترسل له «تذكير الحجز» (رسالة «حان موعد زيارتك» بعد آخر زيارة)</label>
+    <label class="check full"><input type="checkbox" name="no_rebook" ${s.no_rebook ? "checked" : ""}>لا ترسل له تذكير الحجز</label>
     <label class="check full"><input type="checkbox" name="active" ${s.active !== false ? "checked" : ""}>اشتراك ساري (ينحسب له رصيد زيارات ويحجز منه في الواتساب)</label>`,
     `<button class="btn" value="save">حفظ</button>${x ? `<button class="btn danger" value="remove">حذف الاشتراك</button>` : ""}<button class="btn quiet" value="back">رجوع للعميل</button>`, async (f, which) => {
       if (which === "back") { setTimeout(back); return; }
@@ -882,7 +899,6 @@ async function rebookDlg() {
       <label>ساعة الإرسال<select name="hour">${hours}</select></label>
       <label>«لم يحجز» بعد كم يوم<input name="follow_days" inputmode="numeric" class="num" value="${esc(follow)}"></label>
     </div>
-    <p class="hint">يوصل للمشترك اللي اشتراكه ساري وباقي له زيارات، وما عنده حجز قادم، ومرّت المدة من آخر زيارة. يروح لآخر رقم انحجز منه (الأساسي أو الإضافي)، مرة وحدة لكل زيارة، ومعه زر «حجز موعد». تستثني أي عميل من نافذة اشتراكه.${st.last_run ? ` · آخر تشغيل: <span class="num">${esc(st.last_run)}</span>` : ""}</p>
     <h4 style="margin:14px 0 6px">يوصلهم في الإرسال القادم (<span class="num">${due.length}</span>)</h4>
     ${table(["العميل", "آخر زيارة", "مرّ", "المتبقي"], due.map((x) => `<tr><td>${who(x)}</td><td class="num">${esc(x.base)}</td><td><span class="num">${x.days}</span> يوم</td><td class="num">${x.visits_left}</td></tr>`))}
     <h4 style="margin:14px 0 6px">وصلهم التذكير وما حجزوا بعد <span class="num">${follow}</span> أيام (<span class="num">${late.length}</span>)</h4>
