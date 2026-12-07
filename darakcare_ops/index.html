@@ -1016,20 +1016,13 @@ function editFaq(q) {
 
 // ---------- team ----------
 function viewTeam() {
-  const people = managers();
-  $("#view").innerHTML = `<div class="bar"><h2>الفريق والصلاحيات</h2><button class="btn" id="addTeam">فريق جديد</button></div>
-    <p class="hint">رقم واتساب العمليات يتعامل مع كل رقم حسب تسجيله هنا: المدير له قائمة الإدارة، وعضو الفريق له زياراته، وأي رقم غير مسجل يعامل كعميل.</p>
-    <div class="card"><h3>المدراء <small>قائمة الإدارة: الطلبات، تأكيد الدفع، بيانات العملاء</small></h3>
-      ${people.length ? `<div class="scroll"><table><tbody>${people.map((m, i) => `<tr><td>${esc(m.name || "مدير")}</td><td class="num">${esc(localPhone(m.phone))}</td><td><button class="btn quiet" data-mgr="${i}">تعديل</button></td></tr>`).join("")}</tbody></table></div>` : `<div class="meta">لا يوجد مدير مسجل.</div>`}
-      <div class="acts"><button class="btn ghost" id="addMgr">إضافة مدير</button></div></div>
-    <div id="resCards"></div>` + (S.staff.length ? S.staff.map((t) => {
-    const mem = S.members.filter((m) => m.staff_id === t.id);
-    const party = resParty(t.contractor_id);
-    return `<div class="card"><h3>${esc(t.name)} ${t.active ? "" : `<span class="pill off">موقوف</span>`} ${party ? `<small>${esc(party.name)} · ${KIND[party.kind] || ""}</small>` : ""}</h3>
-      ${mem.length ? `<div class="scroll"><table><tbody>${mem.map((m) => `<tr><td>${esc(m.name)} ${m.leader ? `<span class="pill gold">القائد</span>` : ""}${m.worker_id && resWorker(m.worker_id) ? `<div class="hint">${esc(resWorker(m.worker_id).name)}</div>` : ""}</td><td class="num">${esc(localPhone(m.phone))}</td><td>${LANG[m.lang]}</td><td><button class="btn quiet" data-mem="${m.id}">تعديل</button></td></tr>`).join("")}</tbody></table></div>` : `<div class="meta">لا يوجد أعضاء بعد.</div>`}
-      <div class="acts"><button class="btn ghost" data-addmem="${t.id}">إضافة عضو</button><button class="btn quiet" data-team="${t.id}">تعديل الفريق</button></div></div>`;
-  }).join("") : `<div class="list"><div class="empty"><b>لا يوجد فريق بعد</b>أضف الفريق أولاً، ثم أضف أعضاءه وحدد القائد.</div></div>`);
+  const seg = S.teamSeg || "teams";
+  const SEGS = [["teams", "الفرق"], ["mgrs", "المدراء"], ["res", "الجهات والأفراد"]];
+  const add = { teams: `<button class="btn" id="addTeam">فريق جديد</button>`, mgrs: `<button class="btn" id="addMgr">إضافة مدير</button>`, res: `<button class="btn ghost" id="addWorker">إضافة فرد</button><button class="btn" id="addParty">إضافة جهة</button>` }[seg];
+  $("#view").innerHTML = `<div class="bar"><h2>الفريق</h2><div class="chips">${SEGS.map(([k, t]) => `<button class="chip" data-seg="${k}" aria-pressed="${seg === k}">${t}</button>`).join("")}</div>${add}</div><div id="teamBody"></div>`;
   $("#view").onclick = (e) => {
+    const sg = e.target.closest("[data-seg]");
+    if (sg) { S.teamSeg = sg.dataset.seg; return viewTeam(); }
     const t = e.target.closest("[data-team]"), a = e.target.closest("[data-addmem]"), m = e.target.closest("[data-mem]");
     const g = e.target.closest("[data-mgr]"), k = e.target.closest("[data-party]"), w = e.target.closest("[data-worker]");
     if (e.target.id === "addParty") return editParty({ kind: "freelancer", active: true });
@@ -1043,8 +1036,39 @@ function viewTeam() {
     else if (a) editMember({ staff_id: a.dataset.addmem, lang: "ar", leader: !S.members.some((x) => x.staff_id === a.dataset.addmem) });
     else if (m) editMember(S.members.find((x) => x.id === m.dataset.mem));
   };
-  if (S.res) resCards();
-  else resLoad().then((r) => r.ok && S.tab === "team" && !$("#dlg").open && viewTeam());
+  if (!S.res) {
+    $("#teamBody").innerHTML = `<div class="empty">جاري التحميل…</div>`;
+    return resLoad().then((r) => S.tab === "team" && !$("#dlg").open && (r.ok ? viewTeam() : ($("#teamBody").innerHTML = `<div class="empty">${esc(r.error || "تعذر التحميل")}</div>`)));
+  }
+  $("#teamBody").innerHTML = seg === "mgrs" ? teamMgrs() : seg === "res" ? teamRes() : teamTeams();
+}
+function teamTeams() {
+  if (!S.staff.length) return `<div class="list"><div class="empty"><b>لا يوجد فريق بعد</b></div></div>`;
+  return S.staff.map((t) => {
+    const mem = S.members.filter((m) => m.staff_id === t.id), party = resParty(t.contractor_id);
+    const secs = S.sections.filter((x) => x.team_id === t.id).map((x) => x.name_ar);
+    return `<div class="card"><h3>${esc(t.name)} ${t.active ? "" : `<span class="pill off">موقوف</span>`} ${party ? `<span class="pill">${esc(party.name)} · ${KIND[party.kind] || ""}</span>` : ""}</h3>
+      ${secs.length ? `<div class="meta">${secs.map(esc).join(" · ")}</div>` : ""}
+      ${mem.length ? `<div class="scroll"><table><tbody>${mem.map((m) => { const w = m.worker_id && resWorker(m.worker_id); return `<tr><td>${esc(m.name)} ${m.leader ? `<span class="pill gold">القائد</span>` : ""}${w && w.name !== m.name ? `<div class="hint">${esc(w.name)}</div>` : ""}</td><td class="num">${esc(localPhone(m.phone))}</td><td>${LANG[m.lang]}</td><td><button class="btn quiet" data-mem="${m.id}">تعديل</button></td></tr>`; }).join("")}</tbody></table></div>` : `<div class="meta">لا يوجد أعضاء بعد.</div>`}
+      <div class="acts"><button class="btn ghost" data-addmem="${t.id}">إضافة عضو</button><button class="btn quiet" data-team="${t.id}">تعديل الفريق</button></div></div>`;
+  }).join("");
+}
+function teamMgrs() {
+  const people = managers();
+  const role = (m) => { const sec = m.section_id && S.sections.find((x) => x.id === m.section_id), k = m.contractor_id && resParty(m.contractor_id); return [sec ? `مدير قسم ${sec.name_ar}` : "", k ? k.name : ""].filter(Boolean).join(" · "); };
+  return `<div class="card">${people.length ? `<div class="scroll"><table><tbody>${people.map((m, i) => `<tr><td>${esc(m.name || "مدير")}${role(m) ? `<div class="hint">${esc(role(m))}</div>` : ""}</td><td class="num">${esc(localPhone(m.phone))}</td><td><button class="btn quiet" data-mgr="${i}">تعديل</button></td></tr>`).join("")}</tbody></table></div>` : `<div class="meta">لا يوجد مدير مسجل.</div>`}</div>`;
+}
+function teamRes() {
+  const parties = S.res.contractors || [], workers = S.res.workers || [];
+  const row = (w) => { const m = S.members.find((x) => x.worker_id === w.id); return `<tr><td>${esc(w.name)} ${w.active ? "" : `<span class="pill off">موقوف</span>`}</td><td class="num">${esc(localPhone(w.phone || ""))}</td><td>${m ? esc(teamOf(m.staff_id)?.name || "") : ""}</td><td><button class="btn quiet" data-worker="${w.id}">تعديل</button></td></tr>`; };
+  const linked = new Set((S.res.contracts || []).filter((c) => !c.ends_on).map((c) => c.worker_id));
+  const loose = workers.filter((w) => !linked.has(w.id));
+  return parties.map((k) => {
+    const mine = workers.filter((w) => resLink(w.id)?.contractor_id === k.id);
+    return `<div class="card"><h3>${esc(k.name)} <span class="pill">${KIND[k.kind] || k.kind}</span> ${k.active ? "" : `<span class="pill off">موقوفة</span>`}${k.phone ? ` <small class="num">${esc(localPhone(k.phone))}</small>` : ""}</h3>
+      ${mine.length ? `<div class="scroll"><table><tbody>${mine.map(row).join("")}</tbody></table></div>` : `<div class="meta">لا يوجد أفراد.</div>`}
+      <div class="acts"><button class="btn quiet" data-party="${k.id}">تعديل الجهة</button></div></div>`;
+  }).join("") + (loose.length ? `<div class="card"><h3>بدون جهة</h3><div class="scroll"><table><tbody>${loose.map(row).join("")}</tbody></table></div></div>` : "");
 }
 // ---------- executive resources: contracting parties and the people who do the work ----------
 const KIND = { employee: "موظف", freelancer: "مستقل", establishment: "مؤسسة", company: "شركة" };
@@ -1055,17 +1079,6 @@ async function resLoad() {
   const r = await api("res.get");
   if (r.ok) S.res = r;
   return r;
-}
-function resCards() {
-  const box = $("#resCards");
-  if (!box || !S.res) return;
-  const parties = S.res.contractors || [], workers = S.res.workers || [];
-  box.innerHTML = `<div class="card"><h3>الجهات التنفيذية</h3>
-      ${parties.length ? `<div class="scroll"><table><tbody>${parties.map((k) => `<tr><td>${esc(k.name)} ${k.active ? "" : `<span class="pill off">موقوفة</span>`}</td><td><span class="pill">${KIND[k.kind] || k.kind}</span></td><td class="num">${(S.res.contracts || []).filter((c) => c.contractor_id === k.id && !c.ends_on).length} فرد</td><td><button class="btn quiet" data-party="${k.id}">تعديل</button></td></tr>`).join("")}</tbody></table></div>` : `<div class="meta">لا يوجد.</div>`}
-      <div class="acts"><button class="btn ghost" id="addParty">إضافة جهة</button></div></div>
-    <div class="card"><h3>الأفراد</h3>
-      ${workers.length ? `<div class="scroll"><table><tbody>${workers.map((w) => { const l = resLink(w.id), k = l && resParty(l.contractor_id), m = S.members.find((x) => x.worker_id === w.id); return `<tr><td>${esc(w.name)} ${w.active ? "" : `<span class="pill off">موقوف</span>`}${w.phone ? `<div class="hint num">${esc(localPhone(w.phone))}</div>` : ""}</td><td>${k ? `${esc(k.name)} <span class="pill">${KIND[k.kind] || ""}</span>` : "—"}</td><td>${m ? esc(teamOf(m.staff_id)?.name || "") : ""}</td><td><button class="btn quiet" data-worker="${w.id}">تعديل</button></td></tr>`; }).join("")}</tbody></table></div>` : `<div class="meta">لا يوجد.</div>`}
-      <div class="acts"><button class="btn ghost" id="addWorker">إضافة فرد</button></div></div>`;
 }
 function editParty(k) {
   openDlg(k.id ? "تعديل الجهة" : "جهة جديدة", `<label class="full">الاسم<input name="name" required value="${esc(k.name || "")}"></label>
@@ -1145,15 +1158,13 @@ function editManager(i) {
   const list = managers(), m = list[i] || { phone: "", name: "" };
   openDlg(i < 0 ? "مدير جديد" : "تعديل المدير", `<label>الاسم<input name="name" value="${esc(m.name || "")}"></label>
     <label>جوال الواتساب<input name="phone" required inputmode="tel" class="num" value="${esc(localPhone(m.phone))}" placeholder="05XXXXXXXX"></label>
-    <p class="hint full">المدير يشوف أرقام العملاء والمبالغ من الواتساب. لا تضف هنا عضو فريق ميداني.</p>
-    <label>الفريق<select name="staff_id"><option value="">—</option>${S.staff.map((t) => `<option value="${t.id}" ${t.id === m.staff_id ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></label>
     <label>القسم<select name="section_id"><option value="">—</option>${S.sections.map((x) => `<option value="${esc(x.id)}" ${x.id === m.section_id ? "selected" : ""}>${esc(x.name_ar)}</option>`).join("")}</select></label>
     ${S.res ? `<label>الجهة<select name="contractor_id"><option value="">—</option>${(S.res.contractors || []).map((k) => `<option value="${k.id}" ${k.id === m.contractor_id ? "selected" : ""}>${esc(k.name)}</option>`).join("")}</select></label>` : ""}`,
     `<button class="btn" value="save">حفظ</button>${i >= 0 && list.length > 1 ? `<button class="btn danger" value="remove">حذف المدير</button>` : ""}`, async (f, action) => {
       let next = list.slice();
       if (action === "remove") { if (!confirm("حذف هذا المدير؟ رقمه يرجع يعامل كعميل.")) return "stay"; next.splice(i, 1); }
       else {
-        const one = { phone: f.phone, name: f.name, staff_id: f.staff_id || "", section_id: f.section_id || "", contractor_id: f.contractor_id ?? m.contractor_id ?? "" };
+        const one = { phone: f.phone, name: f.name, staff_id: m.staff_id || "", section_id: f.section_id || "", contractor_id: f.contractor_id ?? m.contractor_id ?? "" };
         if (i < 0) next.push(one); else next[i] = one;
       }
       const r = await api("office.save", { people: next });
