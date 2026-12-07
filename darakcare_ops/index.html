@@ -1046,21 +1046,23 @@ function teamTeams() {
   if (!S.staff.length) return `<div class="list"><div class="empty"><b>لا يوجد فريق بعد</b></div></div>`;
   return S.staff.map((t) => {
     const mem = S.members.filter((m) => m.staff_id === t.id), party = resParty(t.contractor_id);
-    const secs = S.sections.filter((x) => x.team_id === t.id).map((x) => x.name_ar);
+    const own = S.sections.filter((x) => x.team_id === t.id), secs = own.map((x) => x.name_ar);
+    const bosses = managers().filter((g) => g.section_id && own.some((x) => x.id === g.section_id)).map((g) => `مدير ${S.sections.find((x) => x.id === g.section_id).name_ar}: ${g.name || localPhone(g.phone)}`);
     return `<div class="card"><h3>${esc(t.name)} ${t.active ? "" : `<span class="pill off">موقوف</span>`} ${party ? `<span class="pill">${esc(party.name)} · ${KIND[party.kind] || ""}</span>` : ""}</h3>
       ${secs.length ? `<div class="meta">${secs.map(esc).join(" · ")}</div>` : ""}
-      ${mem.length ? `<div class="scroll"><table><tbody>${mem.map((m) => { const w = m.worker_id && resWorker(m.worker_id); return `<tr><td>${esc(m.name)} ${m.leader ? `<span class="pill gold">القائد</span>` : ""}${w && w.name !== m.name ? `<div class="hint">${esc(w.name)}</div>` : ""}</td><td class="num">${esc(localPhone(m.phone))}</td><td>${LANG[m.lang]}</td><td><button class="btn quiet" data-mem="${m.id}">تعديل</button></td></tr>`; }).join("")}</tbody></table></div>` : `<div class="meta">لا يوجد أعضاء بعد.</div>`}
+      ${bosses.length ? `<div class="meta">${bosses.map(esc).join(" · ")}</div>` : ""}
+      ${mem.length ? `<div class="scroll"><table><tbody>${mem.map((m) => { const w = m.worker_id && resWorker(m.worker_id), who = w ? [w.name !== m.name ? w.name : "", resWho(w)].filter(Boolean).join(" · ") : ""; return `<tr><td>${esc(m.name)} ${m.leader ? `<span class="pill gold">القائد</span>` : ""}${who ? `<div class="hint">${esc(who)}</div>` : ""}</td><td class="num">${esc(localPhone(m.phone))}</td><td>${LANG[m.lang]}</td><td><button class="btn quiet" data-mem="${m.id}">تعديل</button></td></tr>`; }).join("")}</tbody></table></div>` : `<div class="meta">لا يوجد أعضاء بعد.</div>`}
       <div class="acts"><button class="btn ghost" data-addmem="${t.id}">إضافة عضو</button><button class="btn quiet" data-team="${t.id}">تعديل الفريق</button></div></div>`;
   }).join("");
 }
 function teamMgrs() {
   const people = managers();
-  const role = (m) => { const sec = m.section_id && S.sections.find((x) => x.id === m.section_id), k = m.contractor_id && resParty(m.contractor_id); return [sec ? `مدير قسم ${sec.name_ar}` : "", k ? k.name : ""].filter(Boolean).join(" · "); };
+  const role = (m) => { const sec = m.section_id && S.sections.find((x) => x.id === m.section_id), k = m.contractor_id && resParty(m.contractor_id); const w = m.worker_id && resWorker(m.worker_id); return [sec ? `مدير قسم ${sec.name_ar}` : "", w ? resWho(w) : k ? k.name : ""].filter(Boolean).join(" · "); };
   return `<div class="card">${people.length ? `<div class="scroll"><table><tbody>${people.map((m, i) => `<tr><td>${esc(m.name || "مدير")}${role(m) ? `<div class="hint">${esc(role(m))}</div>` : ""}</td><td class="num">${esc(localPhone(m.phone))}</td><td><button class="btn quiet" data-mgr="${i}">تعديل</button></td></tr>`).join("")}</tbody></table></div>` : `<div class="meta">لا يوجد مدير مسجل.</div>`}</div>`;
 }
 function teamRes() {
   const parties = S.res.contractors || [], workers = S.res.workers || [];
-  const row = (w) => { const m = S.members.find((x) => x.worker_id === w.id); return `<tr><td>${esc(w.name)} ${w.active ? "" : `<span class="pill off">موقوف</span>`}</td><td class="num">${esc(localPhone(w.phone || ""))}</td><td>${m ? esc(teamOf(m.staff_id)?.name || "") : ""}</td><td><button class="btn quiet" data-worker="${w.id}">تعديل</button></td></tr>`; };
+  const row = (w) => { const m = S.members.find((x) => x.worker_id === w.id), t = [w.title, KIND[w.kind]].filter(Boolean).join(" · "); return `<tr><td>${esc(w.name)} ${w.active ? "" : `<span class="pill off">موقوف</span>`}${t ? `<div class="hint">${esc(t)}</div>` : ""}</td><td class="num">${esc(localPhone(w.phone || ""))}</td><td>${m ? esc(teamOf(m.staff_id)?.name || "") : ""}</td><td><button class="btn quiet" data-worker="${w.id}">تعديل</button></td></tr>`; };
   const linked = new Set((S.res.contracts || []).filter((c) => !c.ends_on).map((c) => c.worker_id));
   const loose = workers.filter((w) => !linked.has(w.id));
   return parties.map((k) => {
@@ -1075,6 +1077,8 @@ const KIND = { employee: "موظف", freelancer: "مستقل", establishment: "�
 const resParty = (id) => (S.res?.contractors || []).find((x) => x.id === id);
 const resWorker = (id) => (S.res?.workers || []).find((x) => x.id === id);
 const resLink = (wid) => (S.res?.contracts || []).find((c) => c.worker_id === wid && !c.ends_on);
+// what a person is: their own classification, else their party's; plus their position and party
+const resWho = (w) => { const k = resParty(resLink(w.id)?.contractor_id); return [w.title, KIND[w.kind || k?.kind], k?.name].filter(Boolean).join(" · "); };
 async function resLoad() {
   const r = await api("res.get");
   if (r.ok) S.res = r;
@@ -1099,11 +1103,13 @@ function editWorker(w) {
     <label>الجوال<input name="phone" inputmode="tel" class="num" value="${esc(localPhone(w.phone || ""))}" placeholder="05XXXXXXXX"></label>
     <label>الجهة التنفيذية<select name="contractor_id"><option value="">—</option>${(S.res.contractors || []).filter((k) => k.active || k.id === l?.contractor_id).map((k) => `<option value="${k.id}" ${k.id === l?.contractor_id ? "selected" : ""}>${esc(k.name)} · ${KIND[k.kind] || ""}</option>`).join("")}</select></label>
     <label>من تاريخ<input type="date" name="from" value="${esc(today())}"></label>
+    <label>التصنيف<select name="kind"><option value="">—</option>${Object.entries(KIND).map(([v, t]) => `<option value="${v}" ${v === w.kind ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+    <label>المنصب<input name="title" value="${esc(w.title || "")}" placeholder="مشرف ميداني"></label>
     <label class="full">ملاحظات<input name="notes" value="${esc(w.notes || "")}"></label>
     <label class="check full"><input type="checkbox" name="active" ${w.active !== false ? "checked" : ""}>فعّال</label>
     ${hist.length ? `<div class="full scroll"><table><tbody>${hist.map((c) => `<tr><td>${esc(resParty(c.contractor_id)?.name || "")}</td><td>${KIND[resParty(c.contractor_id)?.kind] || ""}</td><td class="num">${esc(c.starts_on)} ← ${esc(c.ends_on || "الآن")}</td></tr>`).join("")}</tbody></table></div>` : ""}`,
     `<button class="btn" value="save">حفظ</button>`, async (f) => {
-      const body = { id: w.id || "", name: f.name, phone: f.phone, notes: f.notes, active: f.active };
+      const body = { id: w.id || "", name: f.name, phone: f.phone, kind: f.kind, title: f.title, notes: f.notes, active: f.active };
       if ((f.contractor_id || "") !== (l?.contractor_id || "")) Object.assign(body, { contractor_id: f.contractor_id, from: f.from });
       const r = await api("workers.save", { worker: body });
       if (r.ok) { toast("تم الحفظ"); await resLoad(); render(); }
@@ -1138,7 +1144,7 @@ async function execList() {
   box.innerHTML = S.execRows.length ? `<div class="scroll"><table><thead><tr><th>التنفيذ</th><th>الطلب</th><th>الفريق</th><th>الجهة</th><th>المنفذ</th><th>أغلقها</th></tr></thead><tbody>${S.execRows.map((x) => `<tr data-exec="${x.id}" style="cursor:pointer">
       <td class="num">${esc(when(x.executed_at))}</td><td class="num">#${esc(x.visit_no ?? "")}<div class="hint">${esc(x.service || "")}</div></td>
       <td>${esc(x.team_name || "—")}</td><td>${x.contractor_name ? `${esc(x.contractor_name)} <span class="pill">${KIND[x.contract_kind] || ""}</span>` : "—"}</td>
-      <td>${x.executor_name ? `${esc(x.executor_name)}${x.executor_contractor_name ? `<div class="hint">${esc(x.executor_contractor_name)} · ${KIND[x.executor_kind] || ""}</div>` : ""}` : `<span class="pill off">غير محدد</span>`}</td>
+      <td>${x.executor_name ? `${esc(x.executor_name)}${x.executor_contractor_name || x.executor_title ? `<div class="hint">${esc([x.executor_title, x.executor_contractor_name, KIND[x.executor_kind]].filter(Boolean).join(" · "))}</div>` : ""}` : `<span class="pill off">غير محدد</span>`}</td>
       <td>${esc(x.closed_by || "—")}</td></tr>`).join("")}</tbody></table></div>` : `<div class="list"><div class="empty"><b>لا توجد سجلات</b></div></div>`;
 }
 function execSet(x) {
@@ -1159,12 +1165,13 @@ function editManager(i) {
   openDlg(i < 0 ? "مدير جديد" : "تعديل المدير", `<label>الاسم<input name="name" value="${esc(m.name || "")}"></label>
     <label>جوال الواتساب<input name="phone" required inputmode="tel" class="num" value="${esc(localPhone(m.phone))}" placeholder="05XXXXXXXX"></label>
     <label>القسم<select name="section_id"><option value="">—</option>${S.sections.map((x) => `<option value="${esc(x.id)}" ${x.id === m.section_id ? "selected" : ""}>${esc(x.name_ar)}</option>`).join("")}</select></label>
-    ${S.res ? `<label>الجهة<select name="contractor_id"><option value="">—</option>${(S.res.contractors || []).map((k) => `<option value="${k.id}" ${k.id === m.contractor_id ? "selected" : ""}>${esc(k.name)}</option>`).join("")}</select></label>` : ""}`,
+    ${S.res ? `<label>الجهة<select name="contractor_id"><option value="">—</option>${(S.res.contractors || []).map((k) => `<option value="${k.id}" ${k.id === m.contractor_id ? "selected" : ""}>${esc(k.name)}</option>`).join("")}</select></label>
+    <label>الفرد<select name="worker_id"><option value="">—</option>${(S.res.workers || []).filter((w) => w.active || w.id === m.worker_id).map((w) => `<option value="${w.id}" ${w.id === m.worker_id ? "selected" : ""}>${esc(w.name)}</option>`).join("")}</select></label>` : ""}`,
     `<button class="btn" value="save">حفظ</button>${i >= 0 && list.length > 1 ? `<button class="btn danger" value="remove">حذف المدير</button>` : ""}`, async (f, action) => {
       let next = list.slice();
       if (action === "remove") { if (!confirm("حذف هذا المدير؟ رقمه يرجع يعامل كعميل.")) return "stay"; next.splice(i, 1); }
       else {
-        const one = { phone: f.phone, name: f.name, staff_id: m.staff_id || "", section_id: f.section_id || "", contractor_id: f.contractor_id ?? m.contractor_id ?? "" };
+        const one = { phone: f.phone, name: f.name, staff_id: m.staff_id || "", section_id: f.section_id || "", contractor_id: f.contractor_id ?? m.contractor_id ?? "", worker_id: f.worker_id ?? m.worker_id ?? "" };
         if (i < 0) next.push(one); else next[i] = one;
       }
       const r = await api("office.save", { people: next });
