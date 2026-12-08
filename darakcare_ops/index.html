@@ -745,6 +745,7 @@ function editSection(s) {
   s = s || { id: "", name_ar: "", emoji: "", has_slots: true, days: [0, 1, 2, 3, 4, 6], slots: [], active: true, sort: S.sections.length + 1 };
   openDlg(isNew ? L("قسم جديد", "New section") : L("تعديل القسم", "Edit section"), `
     <label>${L(`اسم القسم`, `Section name (Arabic)`)}<input name="name_ar" required value="${esc(s.name_ar)}"></label>
+    <label>${L("الاسم بالإنجليزي", "English name")}<input name="name_en" dir="ltr" value="${esc(s.name_en || "")}"></label>
     <label>${L(`الرمز`, `Icon`)}<input name="emoji" value="${esc(s.emoji || "")}" placeholder="🌿"></label>
     ${isNew ? `<label class="full">${L(`المعرّف (حروف إنجليزية، لا يتغير بعد الحفظ)`, `ID (English letters; cannot be changed once saved)`)}<input name="id" class="num" required pattern="[a-z0-9_]+" placeholder="cleaning"></label>` : `<input type="hidden" name="id" value="${esc(s.id)}">`}
     <label class="check full"><input type="checkbox" name="has_slots" ${s.has_slots ? "checked" : ""}>${L(`القسم له مواعيد (الغِ العلامة لقسم منتجات فقط)`, `This section has appointments (untick for a products-only section)`)}</label>
@@ -829,6 +830,7 @@ function editProduct(p, brand) {
   openDlg(isNew ? L("منتج جديد", "New product") : L("تعديل المنتج", "Edit product"), `
     <input type="hidden" name="id" value="${esc(p.id || "")}">
     <label class="full">${L(`اسم المنتج`, `Product name (Arabic)`)}<input name="name_ar" required value="${esc(p.name_ar)}"></label>
+    <label class="full">${L("الاسم بالإنجليزي", "English name")}<input name="name_en" dir="ltr" value="${esc(p.name_en || "")}"></label>
     ${S.brands.length > 1 ? `<label>${L(`البراند`, `Brand`)}<select name="brand_id">${S.brands.filter((b) => b.active || b.id === (p.brand_id || HOME)).map((b) => `<option value="${b.id}" ${b.id === (p.brand_id || HOME) ? "selected" : ""}>${esc(b.name)}</option>`).join("")}</select></label>` : ""}
     <label>${L(`القسم`, `Section`)}<select name="section_id">${S.sections.map((s) => `<option value="${s.id}" ${s.id === p.section_id ? "selected" : ""}>${esc(secName(s))}</option>`).join("")}</select></label>
     <label>${L(`السعر (ر.س)`, `Price (SAR)`)}<input name="price" required inputmode="decimal" class="num" value="${esc(p.price)}"></label>
