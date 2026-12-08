@@ -1260,7 +1260,7 @@ function teamTeams() {
 }
 function teamMgrs() {
   const people = managers();
-  const role = (m) => { const d = VISIT_GROUPS.filter((g) => (m.depts || []).includes(g.key)).map((g) => g.name), w = m.worker_id && resWorker(m.worker_id); return [d.length ? L(`مدير ${d.join(" · ")}`, `Manager, ${d.join(" · ")}`) : "", w ? resWho(w) : ""].filter(Boolean).join(" · "); };
+  const role = (m) => { const d = VISIT_GROUPS.filter((g) => (m.depts || []).includes(g.key)).map((g) => g.name), w = m.worker_id && resWorker(m.worker_id); return [d.length ? L(`مدير ${d.join(" · ")}`, `Manager, ${d.join(" · ")}`) : L(`منظم`, `Organiser`), w ? resWho(w) : ""].filter(Boolean).join(" · "); };
   return `<div class="card">${people.length ? `<div class="scroll"><table><tbody>${people.map((m, i) => `<tr><td>${esc(m.name || L("مدير", "Manager"))}${role(m) ? `<div class="hint">${esc(role(m))}</div>` : ""}</td><td class="num">${esc(localPhone(m.phone))}</td><td><button class="btn quiet" data-mgr="${i}">${L(`تعديل`, `Edit`)}</button></td></tr>`).join("")}</tbody></table></div>` : `<div class="meta">${L(`لا يوجد مدير مسجل.`, `No managers registered.`)}</div>`}</div>`;
 }
 function teamRes() {
