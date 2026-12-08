@@ -24,7 +24,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .num{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
-td .num{white-space:nowrap}
+td .num,td.num{white-space:nowrap}
 
 header.top{background:var(--green);color:#fff;padding:14px 20px 0;position:sticky;top:0;z-index:5}
 .brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
@@ -169,8 +169,23 @@ main{padding-bottom:calc(80px + env(safe-area-inset-bottom,0px))}
   dialog{width:calc(100vw - 16px);max-height:calc(100vh - 16px);max-height:calc(var(--vvh,100dvh) - 16px)}
   dialog h3{padding:12px 16px;font-size:17px}.body{padding:14px 16px}
   .foot{padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}.foot .btn{padding:8px 12px}}
+/* a phone: a compact header; the tabs scroll sideways with a fade at the end that shows there are more; an order's status tags sit under its details */
+@media (max-width:560px){
+  header.top{padding:10px 14px 0}.brand{gap:4px 10px}.brand b{font-size:22px}.brand span{font-size:12.5px}.brand i{font-size:12px}
+  nav.tabs{margin-top:6px;-webkit-mask-image:linear-gradient(to left,transparent 0,#000 32px);mask-image:linear-gradient(to left,transparent 0,#000 32px)}
+  [dir=ltr] nav.tabs{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent 100%);mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent 100%)}
+  nav.tabs button{padding:9px 11px}
+  main{padding-inline:12px}
+  .row{grid-template-columns:auto minmax(0,1fr);padding:11px 12px}
+  .row .end{grid-row:auto;grid-column:2;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start}
+  .bar .btn{padding:7px 12px;font-size:14.5px}
+  .week b{font-size:14px}
+}
+/* a tablet or a computer: every tab in view, on a second line when they do not fit on one */
+@media (min-width:561px){nav.tabs{flex-wrap:wrap;overflow:visible}}
 /* a computer screen: a wider page and wider form windows */
 @media (min-width:1100px){main{max-width:1180px;padding-inline:24px}dialog{width:min(720px,calc(100vw - 48px))}.kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}}
+@media (min-width:1400px){dialog{width:min(860px,calc(100vw - 48px))}}
 </style>
 </head>
 <body>
@@ -391,6 +406,9 @@ function shell() {
   $("#app").innerHTML = `<header class="top"><div class="brand"><b>${L(`دارك`, `Darak`)}</b><span>${L(`لراحة بالك وأكثر`, `Peace of mind, and more`)}</span><i>${L(`منصة العمليات`, `Operations platform`)}${pulseText()}</i>${langBtn()}</div>
     <nav class="tabs" role="tablist">${TABS.map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${t}</button>`).join("")}</nav></header><main id="view"></main>`;
   $("nav.tabs").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) { S.tab = b.dataset.tab; shell(); render(); } };
+  // on a phone the open tab is brought into view in the sideways row
+  const on = $("nav.tabs [aria-selected=true]"), nav = $("nav.tabs");
+  if (on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft += on.getBoundingClientRect().left - nav.getBoundingClientRect().left - (nav.clientWidth - on.offsetWidth) / 2;
 }
 // several read requests of one screen in one round trip; each call gets its own result back
 async function batch(calls) {
