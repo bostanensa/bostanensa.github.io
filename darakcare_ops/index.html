@@ -518,7 +518,7 @@ async function rebookCard() {
   const n = (v, t) => `<span><b class="num">${v}</b> ${t}</span>`;
   box.innerHTML = `<div class="card" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin:0 0 14px">
     <b>${L(`🔔 تذكير الحجز`, `🔔 Booking reminder`)}</b><span class="pill ${st.enabled ? "" : "off"}">${st.enabled ? L("شغال", "On") : L("موقوف", "Off")}</span>
-    ${n((r.due || []).length, L("مستحق", "due"))}${n(week.length, L("انرسل هالأسبوع", "sent this week"))}${n(week.filter((x) => x.booked).length, L("حجزوا", "booked"))}${n(late, L("ما حجزوا", "not booked"))}
+    ${n((r.due || []).length, L("مستحق", "due"))}${n(week.length, L("انرسل هالأسبوع", "sent this week"))}${n(week.filter((x) => x.booked).length, L("حجزوا", "booked"))}${n(late, L("ما حجزوا", "not booked"))}${(r.stopped || []).length ? n(r.stopped.length, L("ما تجاوبوا", "no response")) : ""}
     <button class="btn ghost" id="rbOpen" style="margin-inline-start:auto">${L(`فتح`, `Open`)}</button></div>`;
 }
 
@@ -1073,7 +1073,7 @@ function subForm(c, x) {
 const DELIV = { sent: [L("أُرسل", "Sent"), "off"], delivered: [L("وصل", "Delivered"), ""], read: [L("انقرأ", "Read"), ""], failed: [L("فشل", "Failed"), "bad"], sending: [L("جاري", "Sending"), "wait"] };
 async function rebookDlg() {
   const d = openDlg(L("تذكير الحجز", "Booking reminder"), `<div class="full" id="rbBody"><p class="hint">${L(`جاري التحميل…`, `Loading…`)}</p></div>`, `<button class="btn" value="save" disabled id="rbSave">${L(`حفظ الإعدادات`, `Save settings`)}</button>`, async (f) => {
-    const r = await api("rebook.save", { settings: { enabled: !!f.enabled, days: f.days, hour: f.hour, follow_days: f.follow_days } });
+    const r = await api("rebook.save", { settings: { enabled: !!f.enabled, days: f.days, hour: f.hour, follow_days: f.follow_days, second_after: f.second_after } });
     if (r.ok) toast(f.enabled ? L("تم الحفظ · التذكير شغال", "Saved · reminder on") : L("تم الحفظ · التذكير موقوف", "Saved · reminder off"));
     return r;
   });
@@ -1081,7 +1081,9 @@ async function rebookDlg() {
   const box = $("#rbBody", d);
   if (!box) return;
   if (!r.ok) return (box.innerHTML = `<p class="err">${esc(r.error || L("تعذر التحميل", "Unable to load"))}</p>`);
-  const st = r.settings || {}, due = r.due || [], log = r.log || [];
+  const st = r.settings || {}, due = r.due || [], log = r.log || [], stopped = r.stopped || [];
+  // which reminder a step is: 1, 3, 5 the reminder of cycle 1, 2, 3; 2, 4, 6 its second reminder
+  const stepTxt = (k) => { k = Number(k) || 1; const c = Math.ceil(k / 2); return k % 2 ? L(`الدورة <span class="num">${c}</span>`, `Cycle <span class="num">${c}</span>`) : L(`الدورة <span class="num">${c}</span> · تذكير ثاني`, `Cycle <span class="num">${c}</span> · second`); };
   const follow = Number(st.follow_days || 5), cut = Date.now() - follow * 86400000;
   const late = log.filter((x) => !x.booked && x.status === "sent" && Date.parse(x.sent_at) < cut);
   const when = (iso) => { const t = new Date(Date.parse(iso) + 3 * 3600000).toISOString(); return `${t.slice(0, 10)} ${time12(t.slice(11, 16))}`; };
@@ -1091,16 +1093,19 @@ async function rebookDlg() {
   box.innerHTML = `
     <label class="check"><input type="checkbox" name="enabled" ${st.enabled ? "checked" : ""}>${L(`التذكير شغال (يرسل كل يوم تلقائياً)`, `Reminder on (sent automatically every day)`)}</label>
     <div class="grid2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0">
-      <label>${L(`بعد كم يوم من آخر زيارة`, `Days after the last visit`)}<input name="days" inputmode="numeric" class="num" value="${esc(st.days ?? 25)}"></label>
+      <label>${L(`كل كم يوم (من آخر زيارة أو آخر تذكير)`, `Every how many days (from the last visit or reminder)`)}<input name="days" inputmode="numeric" class="num" value="${esc(st.days ?? 25)}"></label>
+      <label>${L(`تذكير ثاني بعد كم يوم من التذكير`, `Second reminder, days after the reminder`)}<input name="second_after" inputmode="numeric" class="num" placeholder="${L(`بدون`, `None`)}" value="${esc(st.second_after ?? "")}"></label>
       <label>${L(`ساعة الإرسال`, `Time of sending`)}<select name="hour">${hours}</select></label>
       <label>${L(`«لم يحجز» بعد كم يوم`, `Days before “not booked”`)}<input name="follow_days" inputmode="numeric" class="num" value="${esc(follow)}"></label>
     </div>
     <h4 style="margin:14px 0 6px">${L(`يوصلهم في الإرسال القادم (`, `Due in the next send (`)}<span class="num">${due.length}</span>)</h4>
-    ${table([L("العميل", "Customer"), L("آخر زيارة", "Last visit"), L("مرّ", "Elapsed"), L("المتبقي", "Remaining")], due.map((x) => `<tr><td>${who(x)}</td><td class="num">${esc(x.base)}</td><td>${L(`<span class="num">${x.days}</span> يوم`, `<span class="num">${x.days}</span> ${Number(x.days) === 1 ? "day" : "days"}`)}</td><td class="num">${x.visits_left}</td></tr>`))}
+    ${table([L("العميل", "Customer"), L("التذكير", "Reminder"), L("آخر زيارة", "Last visit"), L("مرّ", "Elapsed"), L("المتبقي", "Remaining")], due.map((x) => `<tr><td>${who(x)}</td><td>${stepTxt(x.step)}</td><td class="num">${esc(x.base)}</td><td>${L(`<span class="num">${x.days}</span> يوم`, `<span class="num">${x.days}</span> ${Number(x.days) === 1 ? "day" : "days"}`)}</td><td class="num">${x.visits_left}</td></tr>`))}
+    ${stopped.length ? `<h4 style="margin:14px 0 6px">${L(`ما تجاوبوا بعد <span class="num">${st.max_cycles || 3}</span> دورات (`, `No response after <span class="num">${st.max_cycles || 3}</span> cycles (`)}<span class="num">${stopped.length}</span>)</h4>
+    ${table([L("العميل", "Customer"), L("آخر تذكير", "Last reminder"), L("آخر زيارة", "Last visit"), L("المتبقي", "Remaining")], stopped.map((x) => `<tr><td>${who(x)}</td><td class="num">${esc(x.last_sent || "")}</td><td class="num">${esc(x.base)}</td><td class="num">${x.visits_left}</td></tr>`))}` : ""}
     <h4 style="margin:14px 0 6px">${L(`وصلهم التذكير وما حجزوا بعد`, `Reminded but not booked after`)} <span class="num">${follow}</span> ${L(`أيام (`, `days (`)}<span class="num">${late.length}</span>)</h4>
     ${table([L("العميل", "Customer"), L("أُرسل", "Sent"), L("الحالة", "Status")], late.map((x) => { const dv = DELIV[x.delivery || x.status] || [x.delivery || x.status, "off"]; return `<tr><td>${who(x)}</td><td class="num">${esc(when(x.sent_at))}</td><td><span class="pill ${dv[1]}">${dv[0]}</span></td></tr>`; }))}
     <h4 style="margin:14px 0 6px">${L(`آخر التذكيرات المرسلة (`, `Latest reminders sent (`)}<span class="num">${log.length}</span>)</h4>
-    ${table([L("العميل", "Customer"), L("أُرسل", "Sent"), L("الحالة", "Status"), L("حجز؟", "Booked?")], log.map((x) => { const dv = DELIV[x.status === "sent" ? x.delivery || "sent" : x.status] || [x.status, "off"]; return `<tr><td>${who(x)}</td><td class="num">${esc(when(x.sent_at))}</td><td><span class="pill ${dv[1]}">${dv[0]}</span></td><td>${x.booked ? `<span class="pill">${L(`حجز`, `Booked`)}${x.booked_no ? ` #${x.booked_no}` : ""}</span>` : `<span class="pill off">${L(`لا`, `No`)}</span>`}</td></tr>`; }))}`;
+    ${table([L("العميل", "Customer"), L("أُرسل", "Sent"), L("الحالة", "Status"), L("حجز؟", "Booked?")], log.map((x) => { const dv = DELIV[x.status === "sent" ? x.delivery || "sent" : x.status] || [x.status, "off"]; return `<tr><td>${who(x)}</td><td><span class="num">${esc(when(x.sent_at))}</span><div class="hint">${stepTxt(x.step)}</div></td><td><span class="pill ${dv[1]}">${dv[0]}</span></td><td>${x.booked ? `<span class="pill">${L(`حجز`, `Booked`)}${x.booked_no ? ` #${x.booked_no}` : ""}</span>` : `<span class="pill off">${L(`لا`, `No`)}</span>`}</td></tr>`; }))}`;
   $("#rbSave", d).disabled = false;
 }
 // a product or service the customer bought, recorded on their history: already carried out, or still waiting for a visit time
