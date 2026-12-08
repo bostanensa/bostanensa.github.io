@@ -77,6 +77,15 @@ tr:last-child td{border-bottom:0}
 .scroll{overflow-x:auto}
 .meter{height:6px;background:var(--leaf);border-radius:3px;min-width:70px;overflow:hidden}
 .meter i{display:block;height:100%;background:var(--green)}
+.meter.low i{background:var(--warn)}
+.cchips{margin-bottom:10px}
+.chip .cn{opacity:.7;margin-inline-start:2px}
+.cfind{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:12px}
+.cfind label{margin:0}.cfind input,.cfind select{margin-top:0}
+.cname{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ctag{font-size:12px;line-height:1}.ctag.live{color:var(--green)}
+.ctab td{vertical-align:top}
+@media (max-width:560px){.cchips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.cchips::-webkit-scrollbar{display:none}.cchips .chip{flex:none}}
 
 /* a form window: the title and the buttons stay in place and only the fields scroll. Its height follows the part of the
    screen that is really visible (--vvh is kept by the script: the browser bar and the keyboard both shrink it) */
@@ -874,24 +883,45 @@ function editProduct(p, brand) {
 }
 
 // ---------- customers (and who among them holds a running subscription) ----------
+// the customers list: filters with their counts, a sort, and for each customer when they first reached us and when they last did
+const CUST_F = [["all", "الكل", "All"], ["live", "مشترك ساري", "Active subscription"], ["low", "رصيده قارب يخلص", "Balance running low"], ["ending", "ينتهي خلال 30 يوم", "Ends within 30 days"], ["expired", "منتهي", "Expired"], ["buyers", "اشترى بدون اشتراك", "Bought, no subscription"], ["new", "جديد هالأسبوع", "New this week"], ["missing", "ناقص بيانات", "Missing details"]];
+const CUST_SORT = [["last", "آخر تعامل", "Last contact"], ["new", "الأحدث انضماماً", "Newest first"], ["ending", "ينتهي قريباً", "Ending soonest"], ["balance", "الرصيد الأقل", "Lowest balance"], ["code", "الرقم", "Code"]];
+const CUST_SRC = { salla: ["سلة", "Salla"], manual: ["يدوي", "Manual"], app: ["يدوي", "Manual"] };
+function agoText(d, t) {
+  if (!d) return "";
+  const n = Math.round((Date.parse(t) - Date.parse(d)) / 86400000);
+  if (n <= 0) return L("اليوم", "Today");
+  if (n === 1) return L("أمس", "Yesterday");
+  if (n < 30) return L(`قبل <span class="num">${n}</span> يوم`, `<span class="num">${n}</span> days ago`);
+  return `<span class="num">${esc(d)}</span>`;
+}
 async function viewSubs() {
   const v = $("#view");
-  v.innerHTML = `<div class="bar"><h2>${L(`العملاء`, `Customers`)}</h2><div class="chips">${[["all", L("الكل", "All")], ["subs", L("المشتركون", "Subscribers")]].map(([k, t]) => `<button class="chip" data-cf="${k}" aria-pressed="${(S.custFilter || "all") === k}">${t}</button>`).join("")}</div><button class="btn ghost" id="tpl">${L(`قالب Excel للمشتركين`, `Subscriber Excel template`)}</button><label class="btn ghost" style="cursor:pointer">${L(`استيراد مشتركين`, `Import subscribers`)}<input id="file" type="file" accept=".xlsx,.xls,.csv" hidden></label><button class="btn ghost" id="rebook">${L(`تذكير الحجز`, `Booking reminder`)}</button><button class="btn" id="add">${L(`عميل جديد`, `New customer`)}</button></div>
-    <label style="display:block;margin-bottom:12px"><input id="cq" type="search" placeholder="${L(`ابحث بالاسم أو الرقم أو الجوال أو الحي`, `Search by name, code, mobile or district`)}" value="${esc(S.custQ || "")}"></label><div id="list"><div class="empty">${L(`جاري التحميل…`, `Loading…`)}</div></div>`;
-  let total = 0, subsN = 0, seq = 0, timer = 0;
-  // one page from the server: the search and the "subscribers" filter run in the database, 50 customers at a time
+  if (S.custFilter === "subs") S.custFilter = "live";
+  if (!CUST_F.some(([k]) => k === S.custFilter)) S.custFilter = "all";
+  if (!CUST_SORT.some(([k]) => k === S.custSort)) S.custSort = "last";
+  v.innerHTML = `<div class="bar"><h2>${L(`العملاء`, `Customers`)}</h2><button class="btn ghost" id="tpl">${L(`قالب Excel للمشتركين`, `Subscriber Excel template`)}</button><label class="btn ghost" style="cursor:pointer">${L(`استيراد مشتركين`, `Import subscribers`)}<input id="file" type="file" accept=".xlsx,.xls,.csv" hidden></label><button class="btn ghost" id="rebook">${L(`تذكير الحجز`, `Booking reminder`)}</button><button class="btn" id="add">${L(`عميل جديد`, `New customer`)}</button></div>
+    <div class="chips cchips" id="cchips"></div>
+    <div class="cfind"><label><input id="cq" type="search" placeholder="${L(`ابحث بالاسم أو الرقم أو الجوال أو الحي أو العنوان`, `Search by name, code, mobile, district or address`)}" value="${esc(S.custQ || "")}"></label><label><select id="csort" aria-label="${L(`الترتيب`, `Sort`)}">${CUST_SORT.map(([k, ar, en]) => `<option value="${k}" ${k === S.custSort ? "selected" : ""}>${L(ar, en)}</option>`).join("")}</select></label></div>
+    <div id="list"><div class="empty">${L(`جاري التحميل…`, `Loading…`)}</div></div>`;
+  let total = 0, counts = {}, seq = 0, timer = 0;
+  const chips = () => {
+    $("#cchips").innerHTML = CUST_F.map(([k, ar, en]) => `<button class="chip" data-cf="${k}" aria-pressed="${S.custFilter === k}">${L(ar, en)}${counts[k] != null ? ` <span class="num cn">${counts[k]}</span>` : ""}</button>`).join("");
+  };
+  chips();
+  // one page from the server: search, filter and sort run in the database, 50 customers at a time
   async function load(more) {
     const my = ++seq;
-    const r = await api("customers.page", { q: (S.custQ || "").trim(), subs: S.custFilter === "subs", offset: more ? S.customers.length : 0, limit: 50 });
+    const r = await api("customers.page", { q: (S.custQ || "").trim(), filter: S.custFilter, sort: S.custSort, offset: more ? S.customers.length : 0, limit: 50 });
     if (my !== seq || S.tab !== "subs" || !$("#list")) return;
     if (!r.ok) return ($("#list").innerHTML = `<div class="empty">${esc(r.error)}</div>`);
     S.customers = more ? [...S.customers, ...r.customers] : r.customers;
-    total = r.total; subsN = r.subs;
-    draw();
+    total = r.total; counts = r.counts || {};
+    chips(); draw();
   }
   v.onclick = (e) => {
     const f = e.target.closest("[data-cf]");
-    if (f) { S.custFilter = f.dataset.cf; return viewSubs(); }
+    if (f) { S.custFilter = f.dataset.cf; chips(); $("#list").innerHTML = `<div class="empty">${L(`جاري التحميل…`, `Loading…`)}</div>`; return load(false); }
     const b = e.target.closest("[data-cust]");
     if (b) editSub(S.customers.find((c) => c.phone === b.dataset.cust));
     if (e.target.id === "more") { e.target.disabled = true; e.target.textContent = L("جاري التحميل…", "Loading…"); load(true); }
@@ -900,17 +930,21 @@ async function viewSubs() {
     if (e.target.id === "rebook") rebookDlg();
   };
   $("#file").onchange = (e) => importFile(e.target.files[0]);
+  $("#csort").onchange = (e) => { S.custSort = e.target.value; load(false); };
   S.customers = [];
   const t = today();
   const draw = () => {
     const q = (S.custQ || "").trim(), rows = S.customers;
-    if (!rows.length) return ($("#list").innerHTML = `<div class="list"><div class="empty"><b>${S.custFilter === "subs" ? L("لا يوجد مشتركون", "No subscribers") : L("لا يوجد عملاء", "No customers")}</b>${q ? L("غيّر كلمة البحث.", "Try a different search.") : L("افتح أي عميل وعلّم «اشتراك ساري» عشان ينحسب له رصيد زيارات.", "Open any customer and tick “Active subscription” to give them a visit balance.")}</div></div>`);
-    $("#list").innerHTML = `<div class="hint" style="margin-bottom:6px">${L(`<span class="num">${total}</span> عميل، منهم <span class="num">${subsN}</span> مشترك`, `<span class="num">${total}</span> ${Number(total) === 1 ? "customer" : "customers"}, of whom <span class="num">${subsN}</span> ${Number(subsN) === 1 ? "is a subscriber" : "are subscribers"}`)}${rows.length < total ? L(` · المعروض <span class="num">${rows.length}</span>`, ` · showing <span class="num">${rows.length}</span>`) : ""}</div><div class="list scroll"><table><thead><tr><th>${L(`الرقم`, `Code`)}</th><th>${L(`العميل`, `Customer`)}</th><th>${L(`الحي`, `District`)}</th><th>${L(`الاشتراك`, `Subscription`)}</th><th>${L(`الرصيد`, `Balance`)}</th><th>${L(`ينتهي`, `Expires`)}</th><th></th></tr></thead><tbody>${rows.map((c) => {
-      const s = c.sub, left = s ? s.visits_total - s.visits_used : 0;
-      return `<tr><td class="num">${esc(c.code || "")}</td><td>${esc(c.name)}<div class="hint num">${esc(localPhone(c.phone))}</div></td><td>${esc(c.district || "")}</td>
+    if (!rows.length) return ($("#list").innerHTML = `<div class="list"><div class="empty"><b>${S.custFilter === "all" ? L("لا يوجد عملاء", "No customers") : L("لا يوجد عملاء هنا", "No customers here")}</b>${q ? L("غيّر كلمة البحث.", "Try a different search.") : ""}</div></div>`);
+    $("#list").innerHTML = `<div class="hint" style="margin-bottom:6px">${L(`<span class="num">${total}</span> عميل`, `<span class="num">${total}</span> ${Number(total) === 1 ? "customer" : "customers"}`)}${rows.length < total ? L(` · المعروض <span class="num">${rows.length}</span>`, ` · showing <span class="num">${rows.length}</span>`) : ""}</div><div class="list scroll"><table class="ctab"><thead><tr><th>${L(`الرقم`, `Code`)}</th><th>${L(`العميل`, `Customer`)}</th><th>${L(`الاشتراك`, `Subscription`)}</th><th>${L(`الرصيد`, `Balance`)}</th><th>${L(`ينتهي`, `Expires`)}</th><th>${L(`آخر تعامل`, `Last contact`)}</th><th>${L(`عميل منذ`, `Customer since`)}</th><th></th></tr></thead><tbody>${rows.map((c) => {
+      const s = c.sub, left = s ? s.visits_total - s.visits_used : 0, src = CUST_SRC[c.source];
+      const tags = `${s?.live ? `<span class="ctag live" title="${L("مشترك ساري", "Active subscription")}">●</span>` : ""}${c.missing ? `<span class="ctag" title="${L("ناقص العنوان أو الاسم", "Address or name missing")}">⚠️</span>` : ""}`;
+      return `<tr><td class="num">${esc(c.code || "")}</td><td><div class="cname">${esc(c.name)}${tags}</div><div class="hint"><span class="num">${esc(localPhone(c.phone))}</span>${c.district ? ` · ${esc(c.district)}` : ""} · ${src ? L(src[0], src[1]) : L("واتساب", "WhatsApp")}</div></td>
         <td>${s?.live ? `<span class="pill">${PLAN[s.plan]}</span>` : s ? `<span class="pill ${s.ends_on < t ? "bad" : "off"}">${s.ends_on < t ? L("منتهي", "Expired") : L("موقوف", "Inactive")}</span>` : `<span class="hint">${L(`غير مشترك`, `Not subscribed`)}</span>`}</td>
-        <td>${s?.live ? `<span class="num">${left}</span> ${L(`من`, `of`)} <span class="num">${s.visits_total}</span><div class="meter"><i style="width:${s.visits_total ? Math.round((left / s.visits_total) * 100) : 0}%"></i></div>` : ""}</td>
+        <td>${s?.live ? `<span class="num">${left}</span> ${L(`من`, `of`)} <span class="num">${s.visits_total}</span><div class="meter ${left <= 2 ? "low" : ""}"><i style="width:${s.visits_total ? Math.round((left / s.visits_total) * 100) : 0}%"></i></div>` : ""}</td>
         <td>${s ? `<span class="num">${esc(s.ends_on)}</span>` : ""}</td>
+        <td class="num">${agoText(c.last_on, t)}</td>
+        <td class="num">${c.since ? esc(c.since) : ""}</td>
         <td><button class="btn quiet" data-cust="${esc(c.phone)}">${L(`فتح`, `Open`)}</button></td></tr>`;
     }).join("")}</tbody></table></div>${rows.length < total ? `<div style="text-align:center;margin-top:10px"><button class="btn ghost" id="more">${L(`المزيد (باقي <span class="num">${total - rows.length}</span>)`, `Load more (<span class="num">${total - rows.length}</span> remaining)`)}</button></div>` : ""}`;
   };
