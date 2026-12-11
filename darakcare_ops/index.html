@@ -655,7 +655,7 @@ function rowVisit(x) {
   const s = secOf(x.sectionId);
   const pay = x.subscriptionId ? `<span class="pill gold">${L(`اشتراك`, `Subscription`)}</span>` : x.paid ? `<span class="pill">${L(`مدفوع`, `Paid`)}</span>` : x.price ? `<span class="pill wait">${L(`غير مدفوع`, `Unpaid`)}</span>` : "";
   return `<button class="row" data-visit="${x.id}"><span class="t">${esc(time12(x.time))}</span><span class="who">${esc(x.customer)} <span class="num" style="color:var(--muted);font-weight:400">#${x.no}</span></span>
-    <span class="end">${otherBrand(x.brandId) ? `<span class="pill off">${esc(otherBrand(x.brandId))}</span>` : ""}${pillOf(x)}${pay}</span><span class="sub">${s ? esc((s.emoji || "") + " " + secName(s)) : L("بدون قسم", "No section")}${x.service ? " · " + esc(x.service) : ""}${x.district ? " · " + esc(x.district) : ""}${!x.noteSeen ? L(" · ملاحظة جديدة من الفريق", " · New note from the team") : ""}</span></button>`;
+    <span class="end">${otherBrand(x.brandId) ? `<span class="pill off">${esc(otherBrand(x.brandId))}</span>` : ""}${pillOf(x)}${pay}</span><span class="sub">${s ? esc((s.emoji || "") + " " + secName(s)) : L("بدون قسم", "No section")}${x.service ? " · " + esc(svcQ(x)) : ""}${x.district ? " · " + esc(x.district) : ""}${!x.noteSeen ? L(" · ملاحظة جديدة من الفريق", " · New note from the team") : ""}</span></button>`;
 }
 // an order's page: what the team sent first (note and photos), then the order, then its history. Changes are made from «تعديل».
 const BY = { whatsapp: L("العميل (واتساب)", "Customer (WhatsApp)"), manual: L("المكتب", "Office") };
@@ -671,7 +671,7 @@ function viewVisit(x) {
     <div class="full card" id="vNote" style="margin:0" ${x.crewNote || x.photos ? "" : "hidden"}><div class="meta">${L("من الفريق", "From the team")}</div><div id="vNoteText">${esc(x.crewNote || "").replace(/\n/g, "<br>")}</div><div class="pics" id="vPics"></div></div>
     <dl class="kv full">
       ${row(L("العميل", "Customer"), `${esc(x.customer || "")}${x.phone ? ` · <a class="num" href="tel:${esc(localPhone(x.phone))}">${esc(localPhone(x.phone))}</a>` : ""}`)}
-      ${row(L("الخدمة", "Service"), esc([s ? (s.emoji || "") + " " + secName(s) : "", x.service].filter(Boolean).join(" · ")))}
+      ${row(L("الخدمة", "Service"), esc([s ? (s.emoji || "") + " " + secName(s) : "", svcQ(x)].filter(Boolean).join(" · ")))}
       ${row(L("الموعد", "Time"), x.date ? esc(`${dayLabel(x.date)}${x.time ? " · " + time12(x.time) : ""}`) : L("بدون موعد", "Not scheduled"))}
       ${row(L("الفريق", "Team"), esc(team?.name || "—"))}
       ${row(L("العنوان", "Address"), `${place}${x.map ? `${place ? " · " : ""}<a href="${esc(x.map)}" target="_blank" rel="noopener">${L("الخريطة", "Map")}</a>` : ""}`)}
@@ -719,6 +719,7 @@ function editVisit(x, preset) {
     ${manyBrands() || otherBrand(x.brandId) ? `<label class="full">${L(`البراند`, `Brand`)}<select name="brandId">${S.brands.filter((b) => b.active || b.id === (x.brandId || HOME)).map((b) => `<option value="${b.id}" ${b.id === (x.brandId || HOME) ? "selected" : ""}>${esc(b.name)}</option>`).join("")}</select></label>` : ""}
     <label>${L(`القسم`, `Section`)}<select name="sectionId">${secOpts}</select></label>
     <label>${L(`المنتج`, `Product`)}<select name="productId"></select></label>
+    <label id="qtyBox" hidden>${L(`العدد`, `Quantity`)}<input name="qty" type="number" min="1" max="99" inputmode="numeric" class="num" value="${esc(x.qty || 1)}"></label>
     <label>${L(`التاريخ`, `Date`)}<input name="date" type="date" value="${esc(x.date)}"></label>
     <label>${L(`الوقت`, `Time`)}<input name="time" type="time" step="900" value="${esc(x.time)}"></label>
     <div class="full"><div class="hint" id="slotHint">${L(`اختر التاريخ لعرض مواعيد القسم.`, `Choose a date to see the section's times.`)}</div><div class="slots" id="slots"></div></div>
@@ -803,8 +804,13 @@ function editVisit(x, preset) {
   };
   fillProducts(); loadSlots(); brandLock();
   if (f.brandId) f.brandId.onchange = () => { fillProducts(); brandLock(); checkSub(); };
-  f.sectionId.onchange = () => { fillProducts(); loadSlots(); checkSub(); };
-  f.productId.onchange = () => { const p = S.products.find((q) => q.id === f.productId.value); if (p && isNew) f.price.value = p.price; };
+  f.sectionId.onchange = () => { fillProducts(); qtyShow(); loadSlots(); checkSub(); };
+  // the count shows once a product is picked; the price follows the product's price times the count, and stays editable
+  const qtyShow = () => { const p = S.products.find((q) => q.id === f.productId.value); $("#qtyBox", d).hidden = !p; if (!p) f.qty.value = 1; return p; };
+  const reprice = () => { const p = qtyShow(); if (p) f.price.value = Math.round(Number(p.price) * Math.max(1, Math.round(Number(f.qty.value)) || 1) * 100) / 100; };
+  f.productId.onchange = () => { const p = qtyShow(); if (p && isNew) reprice(); };
+  f.qty.oninput = reprice;
+  qtyShow();
   f.date.onchange = loadSlots;
   f.phone.onchange = checkSub;
   // look the customer up as soon as the number is complete, without waiting to leave the field
@@ -813,6 +819,9 @@ function editVisit(x, preset) {
   if (!isNew || f.phone.value) checkSub();
   $("#slots").onclick = (e) => { const b = e.target.closest("[data-t]"); if (b) { f.time.value = b.dataset.t; loadSlots(); } };
 }
+
+// an order's service with its count when there is more than one: "تأسيس خط ري جديد × 8"
+const svcQ = (x) => `${x.service || ""}${Number(x.qty) > 1 ? ` × ${x.qty}` : ""}`;
 
 // ---------- sections ----------
 // a section's teams in order of priority (the booking goes to the first free one)
@@ -1051,7 +1060,7 @@ async function custHistory(c, d) {
     <div class="bar" style="margin-top:6px"><h4 style="margin:0;margin-inline-end:auto">${L(`الاشتراكات`, `Subscriptions`)}</h4><button type="button" class="btn quiet" id="addSub">${L(`＋ إضافة اشتراك`, `＋ Add subscription`)}</button></div>
     ${subs.length ? `<div class="list scroll"><table><thead><tr><th>${L(`النوع`, `Type`)}</th><th>${L(`الفترة`, `Period`)}</th><th>${L(`الرصيد`, `Balance`)}</th><th>${L(`الحالة`, `Status`)}</th><th></th></tr></thead><tbody>${subs.map((x, i) => `<tr><td>${esc(PLAN[x.plan] || x.plan)}${x.national_address ? `<br><span class="hint num">🏠 ${esc(x.national_address)}</span>` : ""}</td><td class="num">${esc(x.starts_on)} ${ARROW} ${esc(x.ends_on)}</td><td class="num">${x.visits_total - x.visits_used} ${L(`من`, `of`)} ${x.visits_total}</td><td>${state(x)}</td><td><button type="button" class="btn quiet" data-sub="${i}">${L(`تعديل`, `Edit`)}</button></td></tr>`).join("")}</tbody></table></div>` : `<p class="hint">${L(`لا يوجد اشتراك مسجل.`, `No subscriptions on record.`)}</p>`}
     <div class="bar" style="margin-top:14px"><h4 style="margin:0;margin-inline-end:auto">${L(`المنتجات والطلبات`, `Products and orders`)}</h4><button type="button" class="btn quiet" id="addProd">${L(`＋ إضافة منتج`, `＋ Add product`)}</button></div>
-    ${orders.length ? `<div class="list scroll"><table><thead><tr><th>${L(`الطلب`, `Order`)}</th><th>${L(`المنتج أو الخدمة`, `Product or service`)}</th><th>${L(`التاريخ`, `Date`)}</th><th>${L(`الحالة`, `Status`)}</th><th>${L(`المبلغ`, `Amount`)}</th></tr></thead><tbody>${orders.map((v) => `<tr><td class="num">#${v.no}</td><td>${esc(v.service || "")}</td><td class="num">${esc(v.date || String(v.created || "").slice(0, 10))}</td><td>${esc(STATUS[v.status] || v.status)}</td><td class="num">${v.subscriptionId ? L("من الاشتراك", "From subscription") : `${v.price} ${L(`ر.س`, `SAR`)}${v.paid ? L(" · مدفوع", " · paid") : L(" · غير مدفوع", " · unpaid")}`}</td></tr>`).join("")}</tbody></table></div>` : `<p class="hint">${L(`لا توجد طلبات مسجلة.`, `No orders on record.`)}</p>`}`;
+    ${orders.length ? `<div class="list scroll"><table><thead><tr><th>${L(`الطلب`, `Order`)}</th><th>${L(`المنتج أو الخدمة`, `Product or service`)}</th><th>${L(`التاريخ`, `Date`)}</th><th>${L(`الحالة`, `Status`)}</th><th>${L(`المبلغ`, `Amount`)}</th></tr></thead><tbody>${orders.map((v) => `<tr><td class="num">#${v.no}</td><td>${esc(svcQ(v))}</td><td class="num">${esc(v.date || String(v.created || "").slice(0, 10))}</td><td>${esc(STATUS[v.status] || v.status)}</td><td class="num">${v.subscriptionId ? L("من الاشتراك", "From subscription") : `${v.price} ${L(`ر.س`, `SAR`)}${v.paid ? L(" · مدفوع", " · paid") : L(" · غير مدفوع", " · unpaid")}`}</td></tr>`).join("")}</tbody></table></div>` : `<p class="hint">${L(`لا توجد طلبات مسجلة.`, `No orders on record.`)}</p>`}`;
   if (full.note) box.insertAdjacentHTML("afterbegin", `<p class="hint" style="margin:6px 0 0"><b>${L(`ملاحظة:`, `Note:`)}</b> ${esc(full.note)}</p>`);
   const old = (Array.isArray(full.purchases) ? full.purchases : []).slice().reverse();
   if (old.length) box.insertAdjacentHTML("beforeend", `<div class="bar" style="margin-top:14px"><h4 style="margin:0;margin-inline-end:auto">${L(`مشتريات سلة السابقة (`, `Previous Salla purchases (`)}${old.length})</h4>${full.salla_visits ? `<span class="hint">${L(`الزيارات المنفذة:`, `Visits carried out:`)} ${full.salla_visits}</span>` : ""}</div>
@@ -1174,6 +1183,7 @@ function prodForm(c) {
   const list = S.products.filter((p) => p.active), back = () => { viewSubs(); editSub(c); };
   const d = openDlg(`${L(`إضافة منتج ·`, `Add product ·`)} ${c.name || L("عميل", "Customer")}`, `
     <label class="full">${L(`المنتج`, `Product`)}<select name="pid">${list.map((p) => `<option value="${p.id}">${esc(secName(S.sections.find((x) => x.id === p.section_id)) + " · " + prodName(p))}</option>`).join("")}</select></label>
+    <label>${L(`العدد`, `Quantity`)}<input name="qty" type="number" min="1" max="99" inputmode="numeric" class="num" value="1"></label>
     <label>${L(`تاريخ الشراء أو التنفيذ`, `Date of purchase or service`)}<input name="date" type="date" required value="${today()}"></label>
     <label>${L(`المبلغ (ر.س)`, `Amount (SAR)`)}<input name="price" inputmode="decimal" class="num" value="${esc(list[0]?.price ?? "")}"></label>
     <label>${L(`الحالة`, `Status`)}<select name="status"><option value="done">${L(`تم التنفيذ أو التسليم`, `Carried out or delivered`)}</option><option value="new">${L(`يحتاج تحديد موعد`, `Needs an appointment`)}</option></select></label>
@@ -1185,13 +1195,13 @@ function prodForm(c) {
       if (which === "back") { setTimeout(back); return; }
       const p = list.find((x) => x.id === f.pid);
       if (!p) return { ok: false, error: L("اختر المنتج", "Please select a product") };
-      const r = await api("visits.save", { visit: { customer: c.name || "عميل", phone: c.phone, district: c.district, nationalAddress: c.national_address, map: c.map_url, sectionId: p.section_id, productId: p.id, service: p.name_ar,
+      const r = await api("visits.save", { visit: { customer: c.name || "عميل", phone: c.phone, district: c.district, nationalAddress: c.national_address, map: c.map_url, sectionId: p.section_id, productId: p.id, service: p.name_ar, qty: f.qty,
         date: f.status === "done" ? f.date : "", price: f.price, paid: !!f.paid, status: f.status, orderNo: f.order_no, notes: f.status === "done" ? f.notes : [f.notes, `تاريخ الشراء ${f.date}`].filter(Boolean).join(" · ") } });
       if (r.ok) { toast(L("تمت الإضافة لسجل العميل", "Added to the customer's record")); setTimeout(back); }
       return r;
     });
-  const f = $("form", d), sync = () => { const p = list.find((x) => x.id === f.pid.value); f.price.value = p?.price ?? ""; $("#planHint", d).hidden = !p?.grants_plan; };
-  f.pid.onchange = sync; sync();
+  const f = $("form", d), sync = () => { const p = list.find((x) => x.id === f.pid.value); f.price.value = p ? Math.round(Number(p.price) * Math.max(1, Math.round(Number(f.qty.value)) || 1) * 100) / 100 : ""; $("#planHint", d).hidden = !p?.grants_plan; };
+  f.pid.onchange = sync; f.qty.oninput = sync; sync();
 }
 const HEAD = { name: ["الاسم", "اسم العميل", "name"], phone: ["الجوال", "رقم الجوال", "الرقم", "phone", "mobile"], plan: ["نوع الاشتراك", "الاشتراك", "الباقة", "plan"], starts_on: ["تاريخ البداية", "تاريخ الاشتراك", "البداية", "start", "start date"], ends_on: ["تاريخ النهاية", "النهاية", "end", "end date"], visits_total: ["عدد الزيارات", "الإجمالي", "total", "total visits"], visits_used: ["الزيارات المستخدمة", "المستخدم", "used", "visits used"], order_no: ["رقم الطلب", "order", "order number"], last_visit_on: ["آخر زيارة", "تاريخ آخر زيارة", "اخر زيارة", "last visit"] };
 function template() {
