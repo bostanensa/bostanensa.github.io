@@ -61,6 +61,7 @@ main{max-width:980px;margin:0 auto;padding:18px 16px 80px;min-height:60vh}
 .pill.wait{background:var(--warn-soft);color:var(--warn)}
 .pill.off{background:#ECEFED;color:var(--muted)}
 .pill.bad{background:var(--danger-soft);color:var(--danger)}
+.pill.sky{background:#E3F2FB;color:#1C6A93}
 .pill.gold{background:var(--gold-soft);color:#6E5417}
 .empty{padding:28px 16px;text-align:center;color:var(--muted)}
 .empty b{display:block;color:var(--ink);font-weight:600;margin-bottom:4px}
@@ -1616,8 +1617,8 @@ function execDraw() {
     const m = x.arrive_min;
     const p = m == null ? "" : Math.abs(m) <= 5 ? `<span class="pill">${L("في الموعد", "On time")}</span>`
       : m > 0 ? `<span class="pill ${m > 30 ? "bad" : "wait"}">${L(`متأخر ${exMin(m)}`, `Late ${exMin(m)}`)}</span>`
-      : `<span class="pill off">${L(`مبكر ${exMin(-m)}`, `Early ${exMin(-m)}`)}</span>`;
-    return (p || `<span class="hint">—</span>`) + (x.onsite_min != null ? `<div class="sub">${L(`في الموقع`, `On site`)} ${exMin(x.onsite_min)}</div>` : "");
+      : `<span class="pill sky">${L(`مبكر ${exMin(-m)}`, `Early ${exMin(-m)}`)}</span>`;
+    return (p || `<span class="hint">—</span>`) + (x.onsite_min != null ? `<div class="sub">${L(`في الموقع ${x.onsite_min}د`, `On site ${x.onsite_min}m`)}</div>` : "");
   };
   const who = (c) => {
     if (!c || (!c.role && !c.name)) return `<span class="hint">${L(`غير مسجّل`, `Not recorded`)}</span>`;
