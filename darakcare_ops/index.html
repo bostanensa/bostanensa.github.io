@@ -1592,7 +1592,7 @@ function exMatch(x, q) {
 }
 const exPhotos = (x) => (x.photos?.before || 0) + (x.photos?.after || 0) + (x.photos?.other || 0);
 const exDoc = (x) => (x.report?.status === "sent" ? "sent" : exPhotos(x) ? "unsent" : "none");
-const exMin = (m) => (m >= 60 ? `${Math.floor(m / 60)}${L("س", "h")} ${m % 60}${L("د", "m")}` : `${m}${L("د", "m")}`);
+const exMin = (m) => `${m}${L("د", "m")}`;
 function execDraw() {
   const box = $("#exl");
   if (!box) return;
