@@ -1526,33 +1526,106 @@ function editPeriod(w, c) {
       return "stay";
     });
 }
-// ---------- execution history: one frozen row each time a visit was closed ----------
+// ---------- execution history: one row each time a visit was closed, with its documentation and timing ----------
 async function viewExec() {
   if (!S.res) await resLoad();
   const v = $("#view"), F = S.execF || (S.execF = {});
   const opt = (list, cur) => list.map(([id, t]) => `<option value="${esc(id)}" ${id === cur ? "selected" : ""}>${esc(t)}</option>`).join("");
-  v.innerHTML = `<div class="bar"><h2>${L(`سجل التنفيذ`, `Service log`)}</h2></div>
+  const DOC = [["sent", L("التقرير أُرسل", "Report sent")], ["unsent", L("فيها صور وما انرسل", "Photos, not sent")], ["none", L("بدون صور", "No photos")]];
+  v.innerHTML = `<div class="bar"><h2>${L(`سجل التنفيذ`, `Service log`)}</h2><button class="btn ghost" id="exCsv">${L(`تنزيل Excel`, `Download Excel`)}</button></div>
     <form id="exf" class="card" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">
       <label>${L(`الفريق`, `Team`)}<select name="team"><option value="">${L(`الكل`, `All`)}</option>${opt(S.staff.map((t) => [t.id, t.name]), F.team)}</select></label>
+      <label>${L(`القسم`, `Section`)}<select name="section"><option value="">${L(`الكل`, `All`)}</option>${opt(S.sections.map((x) => [x.id, secName(x)]), F.section)}</select></label>
+      <label>${L(`التوثيق`, `Documentation`)}<select name="doc"><option value="">${L(`الكل`, `All`)}</option>${opt(DOC, F.doc)}</select></label>
       <label>${L(`الجهة`, `Party`)}<select name="contractor"><option value="">${L(`الكل`, `All`)}</option>${opt((S.res?.contractors || []).map((k) => [k.id, k.name]), F.contractor)}</select></label>
       <label>${L(`الصفة`, `Classification`)}<select name="kind"><option value="">${L(`الكل`, `All`)}</option>${opt(Object.entries(KIND), F.kind)}</select></label>
       <label>${L(`من`, `From`)}<input type="date" name="from" value="${esc(F.from || "")}"></label>
       <label>${L(`إلى`, `To`)}<input type="date" name="to" value="${esc(F.to || "")}"></label>
     </form><div id="exl"><div class="empty">${L(`جاري التحميل…`, `Loading…`)}</div></div>`;
-  $("#exf").onchange = () => { S.execF = formData($("#exf")); execList(); };
+  $("#exf").onchange = (e) => {
+    const f = formData($("#exf"));
+    // the section and documentation filters work on the loaded rows; the others ask the server again
+    const local = ["section", "doc"].includes(e.target.name);
+    S.execF = f;
+    return local ? execDraw() : execList();
+  };
+  $("#exCsv").onclick = execCsv;
+  $("#exl").onclick = (e) => {
+    if (e.target.closest("[data-rfile]")) return;
+    const tr = e.target.closest("[data-ex]");
+    const x = tr && (S.execShown || [])[Number(tr.dataset.ex)];
+    if (x?.v) viewVisit(x.v);
+  };
   execList();
 }
 async function execList() {
-  const r = await api("exec.list", S.execF || {});
+  const { section: _s, doc: _d, ...q } = S.execF || {};
+  const r = await api("exec.list", q);
   const box = $("#exl");
   if (!box) return;
   if (!r.ok) return (box.innerHTML = `<div class="empty">${esc(r.error || L("تعذر التحميل", "Unable to load"))}</div>`);
   S.execRows = r.rows || [];
+  execDraw();
+}
+const exPhotos = (x) => (x.photos?.before || 0) + (x.photos?.after || 0) + (x.photos?.other || 0);
+const exDoc = (x) => (x.report?.status === "sent" ? "sent" : exPhotos(x) ? "unsent" : "none");
+// who closed it: name, role and where from; never a phone number
+function exWho(c) {
+  if (!c || !c.role) return c?.name ? esc(c.name) : `<span class="hint">${L(`غير مسجّل`, `Not recorded`)}</span>`;
+  if (c.role === "team") return `${esc(c.name)} <span class="hint">· ${L(`الفريق · واتساب`, `Team · WhatsApp`)}</span>`;
+  if (c.role === "manager") return `${esc(c.name || L("مدير", "Manager"))} <span class="hint">· ${L(`مدير · واتساب`, `Manager · WhatsApp`)}</span>`;
+  return `${L(`المشغّل`, `Operator`)} <span class="hint">· ${L(`المنصة`, `Platform`)}</span>`;
+}
+const exMin = (m) => (m >= 60 ? `${Math.floor(m / 60)}${L("س", "h")} ${m % 60}${L("د", "m")}` : `${m}${L("د", "m")}`);
+function exArrive(m) {
+  if (m == null) return "";
+  if (Math.abs(m) <= 5) return L("في الموعد", "On time");
+  return m > 0 ? L(`متأخر ${exMin(m)}`, `Late ${exMin(m)}`) : L(`مبكر ${exMin(-m)}`, `Early ${exMin(-m)}`);
+}
+function execDraw() {
+  const box = $("#exl");
+  if (!box) return;
+  const F = S.execF || {};
+  const rows = (S.execRows || []).filter((x) => (!F.section || x.section_id === F.section) && (!F.doc || exDoc(x) === F.doc));
+  S.execShown = rows;
   const when = (iso) => { const t = new Date(Date.parse(iso) + 3 * 3600000).toISOString(); return `${t.slice(0, 10)} ${time12(t.slice(11, 16))}`; };
-  box.innerHTML = S.execRows.length ? `<div class="scroll"><table><thead><tr><th>${L(`التنفيذ`, `Completed`)}</th><th>${L(`الطلب`, `Order`)}</th><th>${L(`الفريق`, `Team`)}</th><th>${L(`الجهة`, `Party`)}</th><th>${L(`أغلقها`, `Closed by`)}</th><th>${L(`التقرير`, `Report`)}</th></tr></thead><tbody>${S.execRows.map((x) => `<tr>
+  // the party column only when the rows hold more than one party
+  const parties = new Set(rows.map((x) => x.contractor_name || "")), party = parties.size > 1;
+  const withPh = rows.filter((x) => exPhotos(x)).length, sent = rows.filter((x) => exDoc(x) === "sent").length;
+  const n = (v, t) => `<span><b class="num">${v}</b> ${t}</span>`;
+  const head = `<div class="card" style="display:flex;flex-wrap:wrap;gap:8px 18px;margin:0 0 12px">${n(rows.length, L("زيارة منفذة", "visits done"))}${n(withPh, L("فيها صور", "with photos"))}${n(sent, L("تقرير أُرسل", "reports sent"))}${withPh ? n(`${Math.round((sent / withPh) * 100)}%`, L("من الموثقة", "of documented")) : ""}</div>`;
+  const doc = (x) => {
+    const p = x.photos || {}, total = exPhotos(x);
+    const ph = total ? `📸 ${L("قبل", "Before")} ${p.before || 0} · ${L("بعد", "After")} ${p.after || 0}${p.other ? ` · ${L("غير مصنفة", "Unplaced")} ${p.other}` : ""}` : `<span class="hint">${L(`بدون صور`, `No photos`)}</span>`;
+    const r = x.report;
+    const rep = r?.status === "sent"
+      ? `<div style="margin-top:4px">📄 ${esc(when(r.at))} · ${r.mode === "auto" ? L("تلقائي", "Automatic") : L("يدوي", "Manual")} <button type="button" class="btn quiet" data-rfile="${esc(r.id)}">${L(`تنزيل`, `Download`)}</button></div>`
+      : r ? `<div style="margin-top:4px"><span class="pill off">${esc(REP_WHY()[r.reason] || L("ما انرسل", "Not sent"))}</span></div>`
+      : total ? `<div style="margin-top:4px"><span class="pill off">${L(`التقرير ما انرسل`, `Report not sent`)}</span></div>` : "";
+    return ph + rep;
+  };
+  box.innerHTML = head + (rows.length ? `<div class="scroll"><table><thead><tr><th>${L(`التنفيذ`, `Completed`)}</th><th>${L(`الطلب`, `Order`)}</th><th>${L(`الفريق`, `Team`)}</th>${party ? `<th>${L(`الجهة`, `Party`)}</th>` : ""}<th>${L(`الأداء`, `Timing`)}</th><th>${L(`أغلقها`, `Closed by`)}</th><th>${L(`التوثيق`, `Documentation`)}</th></tr></thead><tbody>${rows.map((x, i) => `<tr data-ex="${i}" style="${x.v ? "cursor:pointer" : ""}">
       <td class="num">${esc(when(x.executed_at))}</td><td class="num">#${esc(x.visit_no ?? "")}<div class="hint">${esc(x.service || "")}</div></td>
-      <td>${esc(x.team_name || "—")}</td><td>${x.contractor_name ? `${esc(x.contractor_name)} <span class="pill">${KIND[x.contract_kind] || ""}</span>` : "—"}</td>
-      <td>${esc(x.closed_by || "—")}</td><td>${x.report ? `<button type="button" class="btn quiet" data-rfile="${esc(x.report.id)}" title="${esc(repWhen(x.report.at))}">${L(`تنزيل`, `Download`)}</button>` : "—"}</td></tr>`).join("")}</tbody></table></div>` : `<div class="list"><div class="empty"><b>${L(`لا توجد سجلات`, `No records`)}</b></div></div>`;
+      <td>${esc(x.team_name || L("غير مسجّل", "Not recorded"))}</td>
+      ${party ? `<td>${x.contractor_name ? `${esc(x.contractor_name)} <span class="pill">${KIND[x.contract_kind] || ""}</span>` : `<span class="hint">${L(`غير مسجّل`, `Not recorded`)}</span>`}</td>` : ""}
+      <td>${exArrive(x.arrive_min)}${x.onsite_min != null ? `<div class="hint">${L(`في الموقع`, `On site`)} ${exMin(x.onsite_min)}</div>` : ""}</td>
+      <td>${exWho(x.closer)}</td><td>${doc(x)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="list"><div class="empty"><b>${L(`لا توجد سجلات`, `No records`)}</b></div></div>`);
+}
+// the rows on screen as a file Excel opens (CSV with a byte-order mark so Arabic reads right)
+function execCsv() {
+  const rows = S.execShown || [];
+  const whoTxt = (c) => (!c?.role ? c?.name || "" : c.role === "team" ? `${c.name} - ${L("الفريق", "Team")}` : c.role === "manager" ? `${c.name || L("مدير", "Manager")} - ${L("مدير", "Manager")}` : L("المشغّل - المنصة", "Operator - Platform"));
+  const head = [L("التنفيذ", "Completed"), L("الطلب", "Order"), L("الخدمة", "Service"), L("الفريق", "Team"), L("الجهة", "Party"), L("الوصول (دقيقة عن الموعد)", "Arrival (min vs slot)"), L("في الموقع (دقيقة)", "On site (min)"), L("أغلقها", "Closed by"), L("صور قبل", "Before photos"), L("صور بعد", "After photos"), L("التقرير", "Report"), L("وقت التقرير", "Report time")];
+  const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const body = rows.map((x) => [new Date(Date.parse(x.executed_at) + 3 * 3600000).toISOString().slice(0, 16).replace("T", " "), x.visit_no, x.service, x.team_name, x.contractor_name, x.arrive_min, x.onsite_min, whoTxt(x.closer), x.photos?.before || 0, x.photos?.after || 0,
+    x.report?.status === "sent" ? (x.report.mode === "auto" ? L("أُرسل تلقائي", "Sent automatically") : L("أُرسل يدوي", "Sent manually")) : x.report ? L("ما انرسل", "Not sent") : "",
+    x.report?.status === "sent" ? new Date(Date.parse(x.report.at) + 3 * 3600000).toISOString().slice(0, 16).replace("T", " ") : ""].map(q).join(","));
+  const blob = new Blob(["\ufeff" + [head.map(q).join(","), ...body].join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `Darak_Service_Log_${today()}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 function managers() {
   const o = S.settings?.office || {};
