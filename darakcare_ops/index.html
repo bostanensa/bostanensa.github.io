@@ -1013,7 +1013,7 @@ async function viewSubs() {
   if (S.custFilter === "subs") S.custFilter = "live";
   if (!CUST_F.some(([k]) => k === S.custFilter)) S.custFilter = "all";
   if (!CUST_SORT.some(([k]) => k === S.custSort)) S.custSort = "last";
-  v.innerHTML = `<div class="bar"><h2>${L(`العملاء`, `Customers`)}</h2><button class="btn ghost" id="tpl">${L(`قالب Excel للمشتركين`, `Subscriber Excel template`)}</button><label class="btn ghost" style="cursor:pointer">${L(`استيراد مشتركين`, `Import subscribers`)}<input id="file" type="file" accept=".xlsx,.xls,.csv" hidden></label><button class="btn ghost" id="rebook">${L(`تذكير الحجز`, `Booking reminder`)}</button><button class="btn" id="add">${L(`عميل جديد`, `New customer`)}</button></div>
+  v.innerHTML = `<div class="bar"><h2>${L(`العملاء`, `Customers`)}</h2><button class="btn ghost" id="tpl">${L(`قالب Excel للمشتركين`, `Subscriber Excel template`)}</button><label class="btn ghost" style="cursor:pointer">${L(`استيراد مشتركين`, `Import subscribers`)}<input id="file" type="file" accept=".xlsx,.xls,.csv" hidden></label><button class="btn ghost" id="rebook">${L(`تذكير الحجز`, `Booking reminder`)}</button><button class="btn ghost" id="repAuto">${L(`التقرير التلقائي`, `Automatic report`)}</button><button class="btn" id="add">${L(`عميل جديد`, `New customer`)}</button></div>
     <div class="chips cchips" id="cchips"></div>
     <div class="cfind"><label><input id="cq" type="search" placeholder="${L(`ابحث بالاسم أو الرقم أو الجوال أو الحي أو العنوان`, `Search by name, code, mobile, district or address`)}" value="${esc(S.custQ || "")}"></label><label><select id="csort" aria-label="${L(`الترتيب`, `Sort`)}">${CUST_SORT.map(([k, ar, en]) => `<option value="${k}" ${k === S.custSort ? "selected" : ""}>${L(ar, en)}</option>`).join("")}</select></label></div>
     <div id="list"><div class="empty">${L(`جاري التحميل…`, `Loading…`)}</div></div>`;
@@ -1041,6 +1041,7 @@ async function viewSubs() {
     if (e.target.id === "add") editSub(null);
     if (e.target.id === "tpl") template();
     if (e.target.id === "rebook") rebookDlg();
+    if (e.target.id === "repAuto") reportAutoDlg();
   };
   $("#file").onchange = (e) => importFile(e.target.files[0]);
   $("#csort").onchange = (e) => { S.custSort = e.target.value; load(false); };
@@ -1075,10 +1076,13 @@ function editSub(c) {
     <label>${L(`العنوان الوطني المختصر`, `Short National Address`)}<input name="national_address" class="num" value="${esc(c.national_address || "")}"></label>
     <label class="full">${L(`رابط الموقع`, `Location link`)}<input name="map_url" class="num" value="${esc(c.map_url || "")}"></label>
     <label class="full">${L(`رقم إضافي للعميل (يحجز من نفس الاشتراك)`, `Additional number (books from the same subscription)`)}<input name="alt_phone" inputmode="tel" class="num" value="${esc(c.alt_phone ? localPhone(c.alt_phone) : "")}" placeholder="05XXXXXXXX" ${isNew ? "" : "data-wait"}></label>
+    ${isNew ? "" : `<label class="check full"><input type="checkbox" name="report_auto" data-wait ${c.report_auto === false ? "" : "checked"}>${L(`تقرير الزيارة يوصله تلقائياً`, `Visit report goes out automatically`)}</label>`}
     <div class="full" id="hist">${isNew ? `<p class="hint">${L(`احفظ العميل أولاً، ثم افتحه لإضافة اشتراك أو منتج لسجله.`, `Save the customer first, then reopen the record to add a subscription or a product.`)}</p>` : `<p class="hint">${L(`جاري تحميل السجل…`, `Loading record…`)}</p>`}</div>`,
     `<button class="btn" value="save">${L(`حفظ بيانات العميل`, `Save customer details`)}</button>`, async (f) => {
       // the extra number is sent only once the record has shown what is saved, so an early save never clears it
       const alt = $("[name=alt_phone]", d).hasAttribute("data-wait") ? {} : { alt_phone: f.alt_phone };
+      const ra = $("[name=report_auto]", d);
+      if (ra && !ra.hasAttribute("data-wait")) alt.report_auto = ra.checked;
       const r = await api("customers.save", { customer: { phone: f.phone, name: f.name, district: f.district, national_address: f.national_address, map_url: f.map_url, ...alt, subscribed: false, sub: {} } });
       if (r.ok) { toast(L("تم الحفظ", "Saved")); viewSubs(); }
       return r;
@@ -1096,6 +1100,8 @@ async function custHistory(c, d) {
   // the customer's second number, as saved: shown in the form, which may now send it back
   const altIn = $("[name=alt_phone]", d);
   if (altIn && altIn.hasAttribute("data-wait")) { if (!altIn.value) altIn.value = full.alt_phone ? localPhone(full.alt_phone) : ""; altIn.removeAttribute("data-wait"); }
+  const raIn = $("[name=report_auto]", d);
+  if (raIn && raIn.hasAttribute("data-wait")) { raIn.checked = full.report_auto !== false; raIn.removeAttribute("data-wait"); }
   const subs = (r.subs || []).slice().sort((x, y) => (x.starts_on < y.starts_on ? 1 : -1));
   const orders = (r.visits || []).slice().sort((x, y) => ((x.date || x.created) < (y.date || y.created) ? 1 : -1));
   const state = (x) => (!x.active ? L("موقوف", "Inactive") : x.ends_on < t ? L("منتهي", "Expired") : L("ساري", "Active"));
@@ -1184,6 +1190,18 @@ function subForm(c, x) {
 }
 // "time for your next visit": the reminder to subscribers some days after their last visit. Settings, who is due next, and what went out.
 const DELIV = { sent: [L("أُرسل", "Sent"), "off"], delivered: [L("وصل", "Delivered"), ""], read: [L("انقرأ", "Read"), ""], failed: [L("فشل", "Failed"), "bad"], sending: [L("جاري", "Sending"), "wait"] };
+async function reportAutoDlg() {
+  const r0 = await api("report.auto.get");
+  if (!r0.ok) return alert(r0.error || L("تعذر التحميل", "Unable to load"));
+  openDlg(L("التقرير التلقائي", "Automatic report"), `
+    <label class="check full"><input type="checkbox" name="auto" ${r0.auto ? "checked" : ""}>${L(`إرسال تقرير قبل وبعد للعميل تلقائياً`, `Send the before and after report to the customer automatically`)}</label>
+    <label>${L(`بعد كم ساعة من انتهاء الزيارة`, `Hours after the visit is done`)}<input name="hours" inputmode="decimal" class="num" value="${esc(r0.hours)}"></label>`,
+    `<button class="btn" value="save">${L(`حفظ`, `Save`)}</button>`, async (f) => {
+      const r = await api("report.auto.save", { auto: !!f.auto, hours: Number(f.hours) });
+      if (r.ok) toast(f.auto ? L("تم الحفظ · الإرسال التلقائي شغال", "Saved · automatic sending on") : L("تم الحفظ · الإرسال التلقائي موقوف", "Saved · automatic sending off"));
+      return r;
+    });
+}
 async function rebookDlg() {
   const d = openDlg(L("تذكير الحجز", "Booking reminder"), `<div class="full" id="rbBody"><p class="hint">${L(`جاري التحميل…`, `Loading…`)}</p></div>`, `<button class="btn" value="save" disabled id="rbSave">${L(`حفظ الإعدادات`, `Save settings`)}</button>`, async (f) => {
     const r = await api("rebook.save", { settings: { enabled: !!f.enabled, days: f.days, hour: f.hour, follow_days: f.follow_days, second_after: f.second_after } });
