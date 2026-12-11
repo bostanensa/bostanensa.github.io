@@ -488,6 +488,7 @@ async function viewToday() {
   v.onclick = (e) => {
     if (e.target.id === "refresh") return viewToday();
     if (e.target.closest("#rbOpen")) return rebookDlg();
+    if (e.target.closest("#raCard")) return reportAutoDlg();
     const r = e.target.closest("[data-visit]");
     if (r) return viewVisit(S.visits.find((x) => x.id === r.dataset.visit));
   };
@@ -509,6 +510,7 @@ async function viewToday() {
     <div class="kpis">
       ${kpi(`${live.filter((x) => x.status === "done").length} ${L(`من`, `of`)} ${live.length}`, L("المنتهية من زيارات اليوم", "Today's visits completed"), `${L(`خلال 7 أيام:`, `Next 7 days:`)} ${week.length}`)}
       ${VISIT_GROUPS.map((g) => kpi(inGroup(live, g), `${g.icon} ${esc(g.name)} ${L(`اليوم`, `today`)}`, `${L(`خلال 7 أيام:`, `Next 7 days:`)} ${inGroup(week, g)}`)).join("")}
+      <div class="kpi" id="raCard" role="button" tabindex="0" style="cursor:pointer"><b>…</b><span>${L(`📄 التقرير التلقائي`, `📄 Automatic report`)}</span></div>
     </div>
     <div id="rbCard"></div>
     ${wait.length ? `<p class="notice">⚠ ${L(`${wait.length === 1 ? "طلب واحد" : wait.length + " طلبات"} بانتظار التأكيد. افتح الطلب وأكّد الدفع أو الاشتراك.`, `${wait.length === 1 ? "One order is" : wait.length + " orders are"} awaiting confirmation. Open the order and confirm the payment or the subscription.`)}</p><div class="list" style="margin-bottom:14px">${wait.map((x) => rowVisit(x).replace('<span class="t">', `<span class="t">${x.date && x.date !== today() ? esc(dayLabel(x.date).split(L("، ", ", ")).pop()) + "<br>" : ""}`)).join("")}</div>` : ""}
@@ -519,6 +521,16 @@ async function viewToday() {
         <div class="list">${days.map((x, i) => `<div class="wrow${x.list.length ? "" : " none"}"><span>${esc(dayLabel(x.d))}${i === 0 && !dayLabel(x.d).startsWith(L("بكرة", "Tomorrow")) ? L(" (بكرة)", " (tomorrow)") : ""}</span><b class="num">${x.list.length}</b>${x.list.length ? `<small>${esc(parts(x.list))}</small>` : ""}</div>`).join("")}</div></div>
     </div>`;
   rebookCard();
+  reportCard();
+}
+// the automatic report at a glance in the today figures: on or off, and the reports that went out; a tap opens its window and record
+async function reportCard() {
+  const r = await api("report.auto.get");
+  const box = $("#raCard");
+  if (!box || !r.ok) return;
+  const st = r.stats || {};
+  box.innerHTML = `<b>${r.auto ? L("شغال", "On") : L("موقوف", "Off")}</b><span>${L(`📄 التقرير التلقائي`, `📄 Automatic report`)}</span>
+    <small>${L(`أُرسل اليوم:`, `Sent today:`)} ${st.today || 0} · ${L(`الأسبوع:`, `Week:`)} ${st.week || 0}${st.failed ? ` · ${L(`ما انرسل:`, `Not sent:`)} ${st.failed}` : ""}</small>`;
 }
 // the booking reminder at a glance on the today page; the button opens its window
 async function rebookCard() {
@@ -670,7 +682,7 @@ function viewVisit(x) {
   const place = [x.nationalAddress, x.district].map((t) => String(t || "").trim()).filter((t, i, a) => t && a.indexOf(t) === i).map(esc).join(" · ");
   const body = `
     <div class="full">${pillOf(x)} ${pay}</div>
-    <div class="full card" id="vNote" style="margin:0" ${x.crewNote || x.photos ? "" : "hidden"}><div class="meta">${L("من الفريق", "From the team")}</div><div id="vNoteText">${esc(x.crewNote || "").replace(/\n/g, "<br>")}</div><div class="pics" id="vPics"></div><div id="vReport" hidden><div class="bar" style="margin:10px 0 0;gap:8px"><button type="button" class="btn quiet" id="rPrev">${L(`معاينة التقرير`, `Preview report`)}</button>${otherBrand(x.brandId) ? "" : `<button type="button" class="btn" id="rSend">${L(`اعتماد وإرسال للعميل`, `Approve and send to customer`)}</button>`}<span class="hint" id="rInfo"></span></div></div></div>
+    <div class="full card" id="vNote" style="margin:0" ${x.crewNote || x.photos ? "" : "hidden"}><div class="meta">${L("من الفريق", "From the team")}</div><div id="vNoteText">${esc(x.crewNote || "").replace(/\n/g, "<br>")}</div><div class="pics" id="vPics"></div><div id="vReport" hidden><div class="bar" style="margin:10px 0 0;gap:8px"><button type="button" class="btn quiet" id="rPrev">${L(`معاينة التقرير`, `Preview report`)}</button>${otherBrand(x.brandId) ? "" : `<button type="button" class="btn" id="rSend">${L(`اعتماد وإرسال للعميل`, `Approve and send to customer`)}</button>`}<span class="hint" id="rInfo"></span></div><div id="rLog" style="margin-top:8px"></div></div></div>
     <dl class="kv full">
       ${row(L("العميل", "Customer"), `${esc(x.customer || "")}${x.phone ? ` · <a class="num" href="tel:${esc(localPhone(x.phone))}">${esc(localPhone(x.phone))}</a>` : ""}`)}
       ${row(L("الخدمة", "Service"), esc([s ? (s.emoji || "") + " " + secName(s) : "", svcQ(x)].filter(Boolean).join(" · ")))}
@@ -712,6 +724,8 @@ function viewVisit(x) {
         const when = (iso) => { const t = new Date(Date.parse(iso) + 3 * 3600000).toISOString(); return `${dayLabel(t.slice(0, 10))} · ${time12(t.slice(11, 16))}`; };
         $("#vReport", d).hidden = false;
         $("#rInfo", d).textContent = r.reportSentAt ? L(`أُرسل للعميل ${when(r.reportSentAt)}`, `Sent to the customer ${when(r.reportSentAt)}`) : "";
+        const showLog = (list) => { $("#rLog", d).innerHTML = list && list.length ? repTable(list, false) : ""; };
+        showLog(r.reports);
         $("#vPics", d).onchange = async (e) => {
           const sel = e.target.closest("[data-kind]");
           if (!sel) return;
@@ -731,6 +745,7 @@ function viewVisit(x) {
           send.disabled = true;
           const res = await api("report.send", { id: x.id });
           send.disabled = false;
+          api("report.log", { visitId: x.id }).then((g) => g.ok && showLog(g.log));
           if (res.ok) { toast(L("أُرسل التقرير للعميل", "Report sent to the customer")); $("#rInfo", d).textContent = L("أُرسل للعميل الآن", "Sent to the customer just now"); return; }
           if (res.url && confirm(`${res.error}\n\n${L("تفتح التقرير عشان تنزّله؟", "Open the report to download it?")}`)) window.open(res.url, "_blank");
           else if (!res.url) alert(res.error || L("تعذر الإرسال", "Unable to send"));
@@ -1110,6 +1125,7 @@ async function custHistory(c, d) {
     ${subs.length ? `<div class="list scroll"><table><thead><tr><th>${L(`النوع`, `Type`)}</th><th>${L(`الفترة`, `Period`)}</th><th>${L(`الرصيد`, `Balance`)}</th><th>${L(`الحالة`, `Status`)}</th><th></th></tr></thead><tbody>${subs.map((x, i) => `<tr><td>${esc(PLAN[x.plan] || x.plan)}${x.national_address ? `<br><span class="hint num">🏠 ${esc(x.national_address)}</span>` : ""}</td><td class="num">${esc(x.starts_on)} ${ARROW} ${esc(x.ends_on)}</td><td class="num">${x.visits_total - x.visits_used} ${L(`من`, `of`)} ${x.visits_total}</td><td>${state(x)}</td><td><button type="button" class="btn quiet" data-sub="${i}">${L(`تعديل`, `Edit`)}</button></td></tr>`).join("")}</tbody></table></div>` : `<p class="hint">${L(`لا يوجد اشتراك مسجل.`, `No subscriptions on record.`)}</p>`}
     <div class="bar" style="margin-top:14px"><h4 style="margin:0;margin-inline-end:auto">${L(`المنتجات والطلبات`, `Products and orders`)}</h4><button type="button" class="btn quiet" id="addProd">${L(`＋ إضافة منتج`, `＋ Add product`)}</button></div>
     ${orders.length ? `<div class="list scroll"><table><thead><tr><th>${L(`الطلب`, `Order`)}</th><th>${L(`المنتج أو الخدمة`, `Product or service`)}</th><th>${L(`التاريخ`, `Date`)}</th><th>${L(`الحالة`, `Status`)}</th><th>${L(`المبلغ`, `Amount`)}</th></tr></thead><tbody>${orders.map((v) => `<tr><td class="num">#${v.no}</td><td>${esc(svcQ(v))}</td><td class="num">${esc(v.date || String(v.created || "").slice(0, 10))}</td><td>${esc(STATUS[v.status] || v.status)}</td><td class="num">${v.subscriptionId ? L("من الاشتراك", "From subscription") : `${v.price} ${L(`ر.س`, `SAR`)}${v.paid ? L(" · مدفوع", " · paid") : L(" · غير مدفوع", " · unpaid")}`}</td></tr>`).join("")}</tbody></table></div>` : `<p class="hint">${L(`لا توجد طلبات مسجلة.`, `No orders on record.`)}</p>`}`;
+  if ((r.reports || []).length) box.insertAdjacentHTML("beforeend", `<div class="bar" style="margin-top:14px"><h4 style="margin:0;margin-inline-end:auto">${L(`التقارير (`, `Reports (`)}${r.reports.length})</h4></div>${repTable(r.reports, false)}`);
   if (full.note) box.insertAdjacentHTML("afterbegin", `<p class="hint" style="margin:6px 0 0"><b>${L(`ملاحظة:`, `Note:`)}</b> ${esc(full.note)}</p>`);
   const old = (Array.isArray(full.purchases) ? full.purchases : []).slice().reverse();
   if (old.length) box.insertAdjacentHTML("beforeend", `<div class="bar" style="margin-top:14px"><h4 style="margin:0;margin-inline-end:auto">${L(`مشتريات سلة السابقة (`, `Previous Salla purchases (`)}${old.length})</h4>${full.salla_visits ? `<span class="hint">${L(`الزيارات المنفذة:`, `Visits carried out:`)} ${full.salla_visits}</span>` : ""}</div>
@@ -1190,15 +1206,37 @@ function subForm(c, x) {
 }
 // "time for your next visit": the reminder to subscribers some days after their last visit. Settings, who is due next, and what went out.
 const DELIV = { sent: [L("أُرسل", "Sent"), "off"], delivered: [L("وصل", "Delivered"), ""], read: [L("انقرأ", "Read"), ""], failed: [L("فشل", "Failed"), "bad"], sending: [L("جاري", "Sending"), "wait"] };
+// ---------- the report record: every send of a visit report, with the PDF exactly as it went out ----------
+const REP_WHY = () => ({ no_window: L("العميل خارج نافذة 24 ساعة", "Outside the 24-hour window"), template_failed: L("القالب ما انرسل", "Template not sent"), send_failed: L("تعذر الإرسال", "Not sent"), other_brand: L("براند آخر", "Another brand"), no_photos: L("بدون صور", "No photos"), no_phone: L("بدون جوال", "No mobile"), no_key: L("مفتاح واتساب", "WhatsApp key") });
+const repWhen = (iso) => { const t = new Date(Date.parse(iso) + 3 * 3600000).toISOString(); return `${t.slice(0, 10)} ${time12(t.slice(11, 16))}`; };
+function repTable(list, who = true) {
+  if (!list || !list.length) return `<p class="hint">${L(`ما فيه تقارير مرسلة`, `No reports sent`)}</p>`;
+  return `<div class="scroll"><table><thead><tr><th>${L(`الوقت`, `Time`)}</th><th>${L(`الطلب`, `Order`)}</th>${who ? `<th>${L(`العميل`, `Customer`)}</th>` : ""}<th>${L(`الإرسال`, `Sending`)}</th><th>${L(`النتيجة`, `Result`)}</th><th></th></tr></thead><tbody>${list.map((x) => `<tr>
+    <td class="num">${esc(repWhen(x.at))}</td><td class="num">#${esc(x.no ?? "")}</td>${who ? `<td>${esc(x.customer || "—")}</td>` : ""}
+    <td>${x.mode === "auto" ? L("تلقائي", "Automatic") : L("يدوي", "Manual")}${x.channel === "template" ? ` · ${L("قالب", "Template")}` : ""}</td>
+    <td>${x.status === "sent" ? `<span class="pill">${L("أُرسل", "Sent")}</span>` : `<span class="pill off">${esc(REP_WHY()[x.reason] || L("ما انرسل", "Not sent"))}</span>`}</td>
+    <td>${x.status === "sent" ? `<button type="button" class="btn quiet" data-rfile="${esc(x.id)}">${L(`تنزيل`, `Download`)}</button>` : ""}</td></tr>`).join("")}</tbody></table></div>`;
+}
+// any download button of the record, wherever it is shown (today, order, customer, service log)
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-rfile]");
+  if (!b) return;
+  e.preventDefault();
+  const w = window.open("", "_blank");
+  const res = await api("report.file", { id: b.dataset.rfile });
+  if (res.ok && res.url) { if (w) w.location = res.url; else location.href = res.url; }
+  else { if (w) w.close(); alert(res.error || L("تعذر فتح الملف", "Unable to open the file")); }
+});
 async function reportAutoDlg() {
   const r0 = await api("report.auto.get");
   if (!r0.ok) return alert(r0.error || L("تعذر التحميل", "Unable to load"));
   openDlg(L("التقرير التلقائي", "Automatic report"), `
     <label class="check full"><input type="checkbox" name="auto" ${r0.auto ? "checked" : ""}>${L(`إرسال تقرير قبل وبعد للعميل تلقائياً`, `Send the before and after report to the customer automatically`)}</label>
-    <label>${L(`بعد كم ساعة من انتهاء الزيارة`, `Hours after the visit is done`)}<input name="hours" inputmode="decimal" class="num" value="${esc(r0.hours)}"></label>`,
+    <label>${L(`بعد كم ساعة من انتهاء الزيارة`, `Hours after the visit is done`)}<input name="hours" inputmode="decimal" class="num" value="${esc(r0.hours)}"></label>
+    <div class="full"><h4 style="margin:6px 0">${L(`سجل التقارير`, `Report record`)}</h4>${repTable(r0.log)}</div>`,
     `<button class="btn" value="save">${L(`حفظ`, `Save`)}</button>`, async (f) => {
       const r = await api("report.auto.save", { auto: !!f.auto, hours: Number(f.hours) });
-      if (r.ok) toast(f.auto ? L("تم الحفظ · الإرسال التلقائي شغال", "Saved · automatic sending on") : L("تم الحفظ · الإرسال التلقائي موقوف", "Saved · automatic sending off"));
+      if (r.ok) { toast(f.auto ? L("تم الحفظ · الإرسال التلقائي شغال", "Saved · automatic sending on") : L("تم الحفظ · الإرسال التلقائي موقوف", "Saved · automatic sending off")); reportCard(); }
       return r;
     });
 }
@@ -1511,10 +1549,10 @@ async function execList() {
   if (!r.ok) return (box.innerHTML = `<div class="empty">${esc(r.error || L("تعذر التحميل", "Unable to load"))}</div>`);
   S.execRows = r.rows || [];
   const when = (iso) => { const t = new Date(Date.parse(iso) + 3 * 3600000).toISOString(); return `${t.slice(0, 10)} ${time12(t.slice(11, 16))}`; };
-  box.innerHTML = S.execRows.length ? `<div class="scroll"><table><thead><tr><th>${L(`التنفيذ`, `Completed`)}</th><th>${L(`الطلب`, `Order`)}</th><th>${L(`الفريق`, `Team`)}</th><th>${L(`الجهة`, `Party`)}</th><th>${L(`أغلقها`, `Closed by`)}</th></tr></thead><tbody>${S.execRows.map((x) => `<tr>
+  box.innerHTML = S.execRows.length ? `<div class="scroll"><table><thead><tr><th>${L(`التنفيذ`, `Completed`)}</th><th>${L(`الطلب`, `Order`)}</th><th>${L(`الفريق`, `Team`)}</th><th>${L(`الجهة`, `Party`)}</th><th>${L(`أغلقها`, `Closed by`)}</th><th>${L(`التقرير`, `Report`)}</th></tr></thead><tbody>${S.execRows.map((x) => `<tr>
       <td class="num">${esc(when(x.executed_at))}</td><td class="num">#${esc(x.visit_no ?? "")}<div class="hint">${esc(x.service || "")}</div></td>
       <td>${esc(x.team_name || "—")}</td><td>${x.contractor_name ? `${esc(x.contractor_name)} <span class="pill">${KIND[x.contract_kind] || ""}</span>` : "—"}</td>
-      <td>${esc(x.closed_by || "—")}</td></tr>`).join("")}</tbody></table></div>` : `<div class="list"><div class="empty"><b>${L(`لا توجد سجلات`, `No records`)}</b></div></div>`;
+      <td>${esc(x.closed_by || "—")}</td><td>${x.report ? `<button type="button" class="btn quiet" data-rfile="${esc(x.report.id)}" title="${esc(repWhen(x.report.at))}">${L(`تنزيل`, `Download`)}</button>` : "—"}</td></tr>`).join("")}</tbody></table></div>` : `<div class="list"><div class="empty"><b>${L(`لا توجد سجلات`, `No records`)}</b></div></div>`;
 }
 function managers() {
   const o = S.settings?.office || {};
