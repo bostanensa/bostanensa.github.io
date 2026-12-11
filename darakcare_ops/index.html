@@ -87,6 +87,15 @@ th{text-align:start;font-weight:500;color:var(--muted);font-size:13.5px;padding:
 td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
 tr:last-child td{border-bottom:0}
 .scroll{overflow-x:auto}
+.ex{table-layout:fixed;min-width:760px}
+.ex td{vertical-align:middle;padding:9px 10px}
+.ex tr.exday td{background:var(--mist);color:var(--muted);font-size:13.5px;font-weight:500;padding:7px 10px}
+.ex tr[data-ex]:hover td{background:var(--mist)}
+.ex .t{font-size:14px;color:var(--muted);white-space:nowrap}
+.ex .sub{font-size:13px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ex .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ex .ph{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ex .dl{border:1px solid var(--line);background:var(--paper);border-radius:8px;width:30px;height:28px;padding:0;line-height:1;cursor:pointer}
 .meter{height:6px;background:var(--leaf);border-radius:3px;min-width:70px;overflow:hidden}
 .meter i{display:block;height:100%;background:var(--green)}
 .meter.low i{background:var(--warn)}
@@ -1569,47 +1578,57 @@ async function execList() {
 }
 const exPhotos = (x) => (x.photos?.before || 0) + (x.photos?.after || 0) + (x.photos?.other || 0);
 const exDoc = (x) => (x.report?.status === "sent" ? "sent" : exPhotos(x) ? "unsent" : "none");
-// who closed it: name, role and where from; never a phone number
-function exWho(c) {
-  if (!c || !c.role) return c?.name ? esc(c.name) : `<span class="hint">${L(`غير مسجّل`, `Not recorded`)}</span>`;
-  if (c.role === "team") return `${esc(c.name)} <span class="hint">· ${L(`الفريق · واتساب`, `Team · WhatsApp`)}</span>`;
-  if (c.role === "manager") return `${esc(c.name || L("مدير", "Manager"))} <span class="hint">· ${L(`مدير · واتساب`, `Manager · WhatsApp`)}</span>`;
-  return `${L(`المشغّل`, `Operator`)} <span class="hint">· ${L(`المنصة`, `Platform`)}</span>`;
-}
 const exMin = (m) => (m >= 60 ? `${Math.floor(m / 60)}${L("س", "h")} ${m % 60}${L("د", "m")}` : `${m}${L("د", "m")}`);
-function exArrive(m) {
-  if (m == null) return "";
-  if (Math.abs(m) <= 5) return L("في الموعد", "On time");
-  return m > 0 ? L(`متأخر ${exMin(m)}`, `Late ${exMin(m)}`) : L(`مبكر ${exMin(-m)}`, `Early ${exMin(-m)}`);
-}
 function execDraw() {
   const box = $("#exl");
   if (!box) return;
   const F = S.execF || {};
   const rows = (S.execRows || []).filter((x) => (!F.section || x.section_id === F.section) && (!F.doc || exDoc(x) === F.doc));
   S.execShown = rows;
-  const when = (iso) => { const t = new Date(Date.parse(iso) + 3 * 3600000).toISOString(); return `${t.slice(0, 10)} ${time12(t.slice(11, 16))}`; };
-  // the party column only when the rows hold more than one party
-  const parties = new Set(rows.map((x) => x.contractor_name || "")), party = parties.size > 1;
+  const loc = (iso) => new Date(Date.parse(iso) + 3 * 3600000).toISOString();
+  const hm = (iso) => time12(loc(iso).slice(11, 16));
+  // team and party columns only when the rows differ in them
+  const team = new Set(rows.map((x) => x.team_name).filter(Boolean)).size > 1;
+  const party = new Set(rows.map((x) => x.contractor_name).filter(Boolean)).size > 1;
   const withPh = rows.filter((x) => exPhotos(x)).length, sent = rows.filter((x) => exDoc(x) === "sent").length;
-  const n = (v, t) => `<span><b class="num">${v}</b> ${t}</span>`;
-  const head = `<div class="card" style="display:flex;flex-wrap:wrap;gap:8px 18px;margin:0 0 12px">${n(rows.length, L("زيارة منفذة", "visits done"))}${n(withPh, L("فيها صور", "with photos"))}${n(sent, L("تقرير أُرسل", "reports sent"))}${withPh ? n(`${Math.round((sent / withPh) * 100)}%`, L("من الموثقة", "of documented")) : ""}</div>`;
+  const kpi = (big, label) => `<div class="kpi"><b class="num">${big}</b><span>${label}</span></div>`;
+  const head = `<div class="kpis">${kpi(rows.length, L("زيارة منفذة", "Visits done"))}${kpi(withPh, L("فيها صور", "With photos"))}${kpi(sent, L("تقرير أُرسل", "Reports sent"))}${kpi(withPh ? `${Math.round((sent / withPh) * 100)}%` : "—", L("نسبة التوثيق", "Documented share"))}</div>`;
+  const perf = (x) => {
+    const m = x.arrive_min;
+    const p = m == null ? "" : Math.abs(m) <= 5 ? `<span class="pill">${L("في الموعد", "On time")}</span>`
+      : m > 0 ? `<span class="pill ${m > 30 ? "bad" : "wait"}">${L(`متأخر ${exMin(m)}`, `Late ${exMin(m)}`)}</span>`
+      : `<span class="pill off">${L(`مبكر ${exMin(-m)}`, `Early ${exMin(-m)}`)}</span>`;
+    return (p || `<span class="hint">—</span>`) + (x.onsite_min != null ? `<div class="sub">${L(`في الموقع`, `On site`)} ${exMin(x.onsite_min)}</div>` : "");
+  };
+  const who = (c) => {
+    if (!c || (!c.role && !c.name)) return `<span class="hint">${L(`غير مسجّل`, `Not recorded`)}</span>`;
+    if (!c.role) return `<div class="nm">${esc(c.name)}</div>`;
+    const [nm, tag, cls] = c.role === "team" ? [c.name, L("فريق", "Team"), ""] : c.role === "manager" ? [c.name || L("مدير", "Manager"), L("مدير", "Manager"), "gold"] : [L("المشغّل", "Operator"), L("المنصة", "Platform"), "off"];
+    return `<div class="nm">${esc(nm)}</div><div style="margin-top:3px"><span class="pill ${cls}">${tag}</span></div>`;
+  };
   const doc = (x) => {
-    const p = x.photos || {}, total = exPhotos(x);
-    const ph = total ? `📸 ${L("قبل", "Before")} ${p.before || 0} · ${L("بعد", "After")} ${p.after || 0}${p.other ? ` · ${L("غير مصنفة", "Unplaced")} ${p.other}` : ""}` : `<span class="hint">${L(`بدون صور`, `No photos`)}</span>`;
-    const r = x.report;
+    const p = x.photos || {}, total = exPhotos(x), r = x.report;
+    if (!total && !r) return `<span class="hint">${L(`بدون صور`, `No photos`)}</span>`;
+    const ph = total ? `<div class="ph"><span class="pill ${p.before ? "" : "off"}">${L("قبل", "Before")} ${p.before || 0}</span><span class="pill ${p.after ? "" : "off"}">${L("بعد", "After")} ${p.after || 0}</span>${p.other ? `<span class="hint">${L("غير مصنفة", "Unplaced")} ${p.other}</span>` : ""}</div>` : "";
     const rep = r?.status === "sent"
-      ? `<div style="margin-top:4px">📄 ${esc(when(r.at))} · ${r.mode === "auto" ? L("تلقائي", "Automatic") : L("يدوي", "Manual")} <button type="button" class="btn quiet" data-rfile="${esc(r.id)}">${L(`تنزيل`, `Download`)}</button></div>`
-      : r ? `<div style="margin-top:4px"><span class="pill off">${esc(REP_WHY()[r.reason] || L("ما انرسل", "Not sent"))}</span></div>`
-      : total ? `<div style="margin-top:4px"><span class="pill off">${L(`التقرير ما انرسل`, `Report not sent`)}</span></div>` : "";
+      ? `<div class="sub" style="display:flex;gap:8px;align-items:center;margin-top:6px">📄 ${L("أُرسل", "Sent")} ${esc(hm(r.at))} · ${r.mode === "auto" ? L("تلقائي", "Auto") : L("يدوي", "Manual")} <button type="button" class="dl" data-rfile="${esc(r.id)}" title="${L(`تنزيل`, `Download`)}" aria-label="${L(`تنزيل`, `Download`)}">⬇</button></div>`
+      : `<div class="sub" style="margin-top:6px">📄 ${esc(r ? REP_WHY()[r.reason] || L("ما انرسل", "Not sent") : L("ما انرسل", "Not sent"))}</div>`;
     return ph + rep;
   };
-  box.innerHTML = head + (rows.length ? `<div class="scroll"><table><thead><tr><th>${L(`التنفيذ`, `Completed`)}</th><th>${L(`الطلب`, `Order`)}</th><th>${L(`الفريق`, `Team`)}</th>${party ? `<th>${L(`الجهة`, `Party`)}</th>` : ""}<th>${L(`الأداء`, `Timing`)}</th><th>${L(`أغلقها`, `Closed by`)}</th><th>${L(`التوثيق`, `Documentation`)}</th></tr></thead><tbody>${rows.map((x, i) => `<tr data-ex="${i}" style="${x.v ? "cursor:pointer" : ""}">
-      <td class="num">${esc(when(x.executed_at))}</td><td class="num">#${esc(x.visit_no ?? "")}<div class="hint">${esc(x.service || "")}</div></td>
-      <td>${esc(x.team_name || L("غير مسجّل", "Not recorded"))}</td>
-      ${party ? `<td>${x.contractor_name ? `${esc(x.contractor_name)} <span class="pill">${KIND[x.contract_kind] || ""}</span>` : `<span class="hint">${L(`غير مسجّل`, `Not recorded`)}</span>`}</td>` : ""}
-      <td>${exArrive(x.arrive_min)}${x.onsite_min != null ? `<div class="hint">${L(`في الموقع`, `On site`)} ${exMin(x.onsite_min)}</div>` : ""}</td>
-      <td>${exWho(x.closer)}</td><td>${doc(x)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="list"><div class="empty"><b>${L(`لا توجد سجلات`, `No records`)}</b></div></div>`);
+  const cols = 5 + (team ? 1 : 0) + (party ? 1 : 0);
+  let last = "", body = "";
+  rows.forEach((x, i) => {
+    const d = loc(x.executed_at).slice(0, 10);
+    if (d !== last) { last = d; body += `<tr class="exday"><td colspan="${cols}">${esc(dayLabel(d))}</td></tr>`; }
+    body += `<tr data-ex="${i}" style="${x.v ? "cursor:pointer" : ""}">
+      <td class="t num">${esc(hm(x.executed_at))}</td>
+      <td><div class="nm"><b class="num">#${esc(x.visit_no ?? "")}</b></div><div class="sub">${esc(x.service || "")}</div></td>
+      ${team ? `<td><div class="nm">${esc(x.team_name || L("غير مسجّل", "Not recorded"))}</div></td>` : ""}
+      ${party ? `<td>${x.contractor_name ? `<div class="nm">${esc(x.contractor_name)}</div><div class="sub">${KIND[x.contract_kind] || ""}</div>` : `<span class="hint">${L(`غير مسجّل`, `Not recorded`)}</span>`}</td>` : ""}
+      <td>${perf(x)}</td><td>${who(x.closer)}</td><td>${doc(x)}</td></tr>`;
+  });
+  const colg = `<colgroup><col style="width:82px"><col>${team ? `<col style="width:140px">` : ""}${party ? `<col style="width:130px">` : ""}<col style="width:130px"><col style="width:130px"><col style="width:220px"></colgroup>`;
+  box.innerHTML = head + (rows.length ? `<div class="card" style="padding:0;overflow:hidden"><div class="scroll"><table class="ex">${colg}<thead><tr><th>${L(`الوقت`, `Time`)}</th><th>${L(`الطلب`, `Order`)}</th>${team ? `<th>${L(`الفريق`, `Team`)}</th>` : ""}${party ? `<th>${L(`الجهة`, `Party`)}</th>` : ""}<th>${L(`الأداء`, `Timing`)}</th><th>${L(`أغلقها`, `Closed by`)}</th><th>${L(`التوثيق`, `Documentation`)}</th></tr></thead><tbody>${body}</tbody></table></div></div>` : `<div class="list"><div class="empty"><b>${L(`لا توجد سجلات`, `No records`)}</b></div></div>`);
 }
 // the rows on screen as a file Excel opens (CSV with a byte-order mark so Arabic reads right)
 function execCsv() {
