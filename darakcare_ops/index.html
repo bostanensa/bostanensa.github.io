@@ -1538,26 +1538,28 @@ function editPeriod(w, c) {
 // ---------- execution history: one row each time a visit was closed, with its documentation and timing ----------
 async function viewExec() {
   if (!S.res) await resLoad();
-  const v = $("#view"), F = S.execF || (S.execF = {});
-  const opt = (list, cur) => list.map(([id, t]) => `<option value="${esc(id)}" ${id === cur ? "selected" : ""}>${esc(t)}</option>`).join("");
-  const DOC = [["sent", L("التقرير أُرسل", "Report sent")], ["unsent", L("فيها صور وما انرسل", "Photos, not sent")], ["none", L("بدون صور", "No photos")]];
+  const v = $("#view"), F = S.execF || (S.execF = { period: "all" });
+  const PER = [["all", L("كل الفترات", "All time")], ["today", L("اليوم", "Today")], ["yday", L("أمس", "Yesterday")], ["7", L("آخر 7 أيام", "Last 7 days")], ["month", L("هذا الشهر", "This month")], ["custom", L("فترة محددة", "Custom range")]];
   v.innerHTML = `<div class="bar"><h2>${L(`سجل التنفيذ`, `Service log`)}</h2><button class="btn ghost" id="exCsv">${L(`تنزيل Excel`, `Download Excel`)}</button></div>
-    <form id="exf" class="card" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">
-      <label>${L(`الفريق`, `Team`)}<select name="team"><option value="">${L(`الكل`, `All`)}</option>${opt(S.staff.map((t) => [t.id, t.name]), F.team)}</select></label>
-      <label>${L(`القسم`, `Section`)}<select name="section"><option value="">${L(`الكل`, `All`)}</option>${opt(S.sections.map((x) => [x.id, secName(x)]), F.section)}</select></label>
-      <label>${L(`التوثيق`, `Documentation`)}<select name="doc"><option value="">${L(`الكل`, `All`)}</option>${opt(DOC, F.doc)}</select></label>
-      <label>${L(`الجهة`, `Party`)}<select name="contractor"><option value="">${L(`الكل`, `All`)}</option>${opt((S.res?.contractors || []).map((k) => [k.id, k.name]), F.contractor)}</select></label>
-      <label>${L(`الصفة`, `Classification`)}<select name="kind"><option value="">${L(`الكل`, `All`)}</option>${opt(Object.entries(KIND), F.kind)}</select></label>
-      <label>${L(`من`, `From`)}<input type="date" name="from" value="${esc(F.from || "")}"></label>
-      <label>${L(`إلى`, `To`)}<input type="date" name="to" value="${esc(F.to || "")}"></label>
-    </form><div id="exl"><div class="empty">${L(`جاري التحميل…`, `Loading…`)}</div></div>`;
-  $("#exf").onchange = (e) => {
-    const f = formData($("#exf"));
-    // the section and documentation filters work on the loaded rows; the others ask the server again
-    const local = ["section", "doc"].includes(e.target.name);
-    S.execF = f;
-    return local ? execDraw() : execList();
+    <div class="chips cchips" id="exchips"></div>
+    <div class="cfind"><label><input id="exq" type="search" placeholder="${L(`ابحث برقم الطلب أو العميل أو الخدمة أو الفريق أو القسم أو الجهة`, `Search by order, customer, service, team, section or party`)}" value="${esc(F.q || "")}"></label><label><select id="exper" aria-label="${L(`الفترة`, `Period`)}">${PER.map(([k, t]) => `<option value="${k}" ${k === F.period ? "selected" : ""}>${t}</option>`).join("")}</select></label></div>
+    <div id="exrange" class="cfind" style="grid-template-columns:1fr 1fr;${F.period === "custom" ? "" : "display:none"}"><label>${L(`من`, `From`)}<input type="date" id="exfrom" value="${esc(F.from || "")}"></label><label>${L(`إلى`, `To`)}<input type="date" id="exto" value="${esc(F.to || "")}"></label></div>
+    <div id="exl"><div class="empty">${L(`جاري التحميل…`, `Loading…`)}</div></div>`;
+  // the period sets the dates the server is asked for; the search and the buttons work on the loaded rows
+  const range = () => {
+    const t = today();
+    const r = { all: ["", ""], today: [t, t], yday: [addDays(t, -1), addDays(t, -1)], 7: [addDays(t, -6), t], month: [t.slice(0, 8) + "01", t] }[F.period];
+    if (r) [F.from, F.to] = r;
   };
+  $("#exper").onchange = (e) => {
+    F.period = e.target.value;
+    $("#exrange").style.display = F.period === "custom" ? "" : "none";
+    if (F.period !== "custom") { range(); execList(); }
+  };
+  $("#exrange").onchange = () => { F.from = $("#exfrom").value; F.to = $("#exto").value; execList(); };
+  let timer = 0;
+  $("#exq").oninput = (e) => { F.q = e.target.value; clearTimeout(timer); timer = setTimeout(execDraw, 200); };
+  $("#exchips").onclick = (e) => { const b = e.target.closest("[data-xd]"); if (b) { F.doc = b.dataset.xd; execDraw(); } };
   $("#exCsv").onclick = execCsv;
   $("#exl").onclick = (e) => {
     if (e.target.closest("[data-rfile]")) return;
@@ -1565,16 +1567,27 @@ async function viewExec() {
     const x = tr && (S.execShown || [])[Number(tr.dataset.ex)];
     if (x?.v) viewVisit(x.v);
   };
+  range();
   execList();
 }
 async function execList() {
-  const { section: _s, doc: _d, ...q } = S.execF || {};
-  const r = await api("exec.list", q);
+  const F = S.execF || {};
+  const r = await api("exec.list", { from: F.from || "", to: F.to || "" });
   const box = $("#exl");
   if (!box) return;
   if (!r.ok) return (box.innerHTML = `<div class="empty">${esc(r.error || L("تعذر التحميل", "Unable to load"))}</div>`);
   S.execRows = r.rows || [];
   execDraw();
+}
+// every word typed must appear somewhere in the row: order, customer, district, service, team, closer, section, party
+function exMatch(x, q) {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const sec = secOf(x.section_id);
+  const hay = [x.visit_no, x.visit_no != null ? `#${x.visit_no}` : "", x.v?.customer, x.v?.district, x.service, x.team_name, x.closer?.name,
+    sec ? secName(sec) : "", x.contractor_name, KIND[x.contract_kind],
+    { team: L("فريق", "team"), manager: L("مدير", "manager"), platform: L("المنصة المشغّل", "platform operator") }[x.closer?.role]].filter(Boolean).join(" ").toLowerCase();
+  return words.every((w) => hay.includes(w));
 }
 const exPhotos = (x) => (x.photos?.before || 0) + (x.photos?.after || 0) + (x.photos?.other || 0);
 const exDoc = (x) => (x.report?.status === "sent" ? "sent" : exPhotos(x) ? "unsent" : "none");
@@ -1583,7 +1596,13 @@ function execDraw() {
   const box = $("#exl");
   if (!box) return;
   const F = S.execF || {};
-  const rows = (S.execRows || []).filter((x) => (!F.section || x.section_id === F.section) && (!F.doc || exDoc(x) === F.doc));
+  const found = (S.execRows || []).filter((x) => exMatch(x, F.q || ""));
+  const cnt = { "": found.length, sent: 0, unsent: 0, none: 0 };
+  found.forEach((x) => cnt[exDoc(x)]++);
+  const DOC = [["", L("الكل", "All")], ["sent", L("التقرير أُرسل", "Report sent")], ["unsent", L("فيها صور وما انرسل", "Photos, not sent")], ["none", L("بدون صور", "No photos")]];
+  const ch = $("#exchips");
+  if (ch) ch.innerHTML = DOC.map(([k, t]) => `<button class="chip" data-xd="${k}" aria-pressed="${(F.doc || "") === k}">${t} <span class="num cn">${cnt[k]}</span></button>`).join("");
+  const rows = found.filter((x) => !F.doc || exDoc(x) === F.doc);
   S.execShown = rows;
   const loc = (iso) => new Date(Date.parse(iso) + 3 * 3600000).toISOString();
   const hm = (iso) => time12(loc(iso).slice(11, 16));
