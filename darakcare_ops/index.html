@@ -1636,7 +1636,7 @@ function execDraw() {
     const p = m == null ? "" : Math.abs(m) <= 5 ? `<span class="pill">${L("في الموعد", "On time")}</span>`
       : m > 0 ? `<span class="pill ${m > 30 ? "bad" : "wait"}">${L(`متأخر ${exMin(m)}`, `Late ${exMin(m)}`)}</span>`
       : `<span class="pill sky">${L(`مبكر ${exMin(-m)}`, `Early ${exMin(-m)}`)}</span>`;
-    return (p || `<span class="hint">—</span>`) + (x.onsite_min != null ? `<div class="sub">${L(`في الموقع ${x.onsite_min}د`, `On site ${x.onsite_min}m`)}</div>` : "");
+    return (p || `<span class="hint">—</span>`) + (x.onsite_min != null ? `<div class="sub">${L(`في الموقع ${x.onsite_min}د`, `On site ${x.onsite_min}m`)}</div>` : "") + (x.away_min ? `<div class="sub">${L(`خارجها ${x.away_min}د بزيارة ثانية`, `Away ${x.away_min}m on another visit`)}</div>` : "");
   };
   const who = (c) => {
     if (!c || (!c.role && !c.name)) return `<span class="hint">${L(`غير مسجّل`, `Not recorded`)}</span>`;
