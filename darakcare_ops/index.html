@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
+<script>try{if(localStorage.getItem("darak_ops_theme")==="dark")document.documentElement.dataset.theme="dark"}catch{}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -15,6 +16,7 @@
   --paper:#FFFFFF; --mist:#F4F7F5; --ink:#14211B; --muted:#5C6B63; --line:#DCE5DF;
   --danger:#A3261C; --danger-soft:#FBEAE8; --warn:#8A5A00; --warn-soft:#FFF3D6;
   --r:10px;
+  --accent:var(--green); --head:var(--green); --off:#ECEFED; --sky:#1C6A93; --sky-soft:#E3F2FB; --gold-ink:#6E5417; --toast:var(--ink);
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -26,7 +28,7 @@ button{cursor:pointer}
 .num{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
 td .num,td.num{white-space:nowrap}
 
-header.top{background:var(--green);color:#fff;padding:14px 20px 0;position:sticky;top:0;z-index:5}
+header.top{background:var(--head);color:#fff;padding:14px 20px 0;position:sticky;top:0;z-index:5}
 .brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
 .brand b{font-size:26px;font-weight:600;letter-spacing:0}
 .brand span{color:#E3C77E;font-size:14px}
@@ -43,7 +45,7 @@ main{max-width:980px;margin:0 auto;padding:18px 16px 80px;min-height:60vh}
 .chip{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:6px 14px;font-size:14px}
 .chip[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
 .btn{border:1px solid var(--green);background:var(--green);color:#fff;border-radius:var(--r);padding:9px 16px;font-weight:500}
-.btn.ghost{background:var(--paper);color:var(--green)}
+.btn.ghost{background:var(--paper);color:var(--accent)}
 .btn.quiet{border-color:var(--line);background:var(--paper);color:var(--ink)}
 .btn.danger{border-color:var(--danger);background:var(--paper);color:var(--danger)}
 .btn:disabled{opacity:.5;cursor:default}
@@ -57,12 +59,12 @@ main{max-width:980px;margin:0 auto;padding:18px 16px 80px;min-height:60vh}
 .row .who{font-weight:500}
 .row .sub{grid-column:2;color:var(--muted);font-size:14px}
 .row .end{grid-row:1 / span 2;grid-column:3;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
-.pill{font-size:12.5px;border-radius:999px;padding:2px 10px;background:var(--leaf);color:var(--green);white-space:nowrap}
+.pill{font-size:12.5px;border-radius:999px;padding:2px 10px;background:var(--leaf);color:var(--accent);white-space:nowrap}
 .pill.wait{background:var(--warn-soft);color:var(--warn)}
-.pill.off{background:#ECEFED;color:var(--muted)}
+.pill.off{background:var(--off);color:var(--muted)}
 .pill.bad{background:var(--danger-soft);color:var(--danger)}
-.pill.sky{background:#E3F2FB;color:#1C6A93}
-.pill.gold{background:var(--gold-soft);color:#6E5417}
+.pill.sky{background:var(--sky-soft);color:var(--sky)}
+.pill.gold{background:var(--gold-soft);color:var(--gold-ink)}
 .empty{padding:28px 16px;text-align:center;color:var(--muted)}
 .empty b{display:block;color:var(--ink);font-weight:600;margin-bottom:4px}
 
@@ -105,13 +107,13 @@ tr:last-child td{border-bottom:0}
 .cfind{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:12px}
 .cfind label{margin:0}.cfind input,.cfind select{margin-top:0}
 .cname{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.ctag{font-size:12px;line-height:1}.ctag.live{color:var(--green)}
+.ctag{font-size:12px;line-height:1}.ctag.live{color:var(--accent)}
 .ctab td{vertical-align:top}
 @media (max-width:560px){.cchips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.cchips::-webkit-scrollbar{display:none}.cchips .chip{flex:none}}
 
 /* a form window: the title and the buttons stay in place and only the fields scroll. Its height follows the part of the
    screen that is really visible (--vvh is kept by the script: the browser bar and the keyboard both shrink it) */
-dialog{border:0;border-radius:14px;padding:0;width:min(560px,calc(100vw - 24px));max-width:calc(100% - 16px);height:auto;max-height:calc(100vh - 24px);max-height:calc(var(--vvh,100dvh) - 24px);overflow:hidden;color:var(--ink)}
+dialog{background:var(--paper);border:0;border-radius:14px;padding:0;width:min(560px,calc(100vw - 24px));max-width:calc(100% - 16px);height:auto;max-height:calc(100vh - 24px);max-height:calc(var(--vvh,100dvh) - 24px);overflow:hidden;color:var(--ink)}
 dialog[open]{display:flex;flex-direction:column}
 dialog.kb{margin-top:calc(var(--vvt,0px) + 12px);margin-bottom:auto}
 dialog::backdrop{background:rgba(15,61,46,.45)}
@@ -149,7 +151,7 @@ label textarea{min-height:72px;resize:vertical}
 .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .slot{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--paper);text-align:start;display:flex;flex-direction:column;gap:2px;min-height:58px}
 .slot .t{font-weight:600}
-.slot.free{border-color:var(--green-2);color:var(--green)}
+.slot.free{border-color:var(--green-2);color:var(--accent)}
 .slot.free span{font-size:13.5px}
 .slot.free:hover{background:var(--leaf)}
 .slot.taken{background:var(--leaf);border-color:var(--leaf)}
@@ -159,14 +161,14 @@ label textarea{min-height:72px;resize:vertical}
 .slot.hid{border-style:dashed;color:var(--muted)}
 .slot.hid .t{text-decoration:line-through}
 .slot.hid span,.slot.addt span{font-size:13.5px}
-.slot.addt{border-style:dashed;border-color:var(--green-2);color:var(--green)}
+.slot.addt{border-style:dashed;border-color:var(--green-2);color:var(--accent)}
 .calhint{margin:0 0 12px;color:var(--muted);font-size:14px}
 .cother{margin-top:8px;font-size:13.5px;color:var(--muted)}
-.cother button{background:none;border:0;padding:0;color:var(--green);text-decoration:underline}
+.cother button{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline}
 #toast{position:fixed;inset-inline:0;bottom:18px;display:flex;justify-content:center;pointer-events:none;z-index:20}
-#toast div{background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;font-size:15px}
+#toast div{background:var(--toast);color:#fff;padding:10px 18px;border-radius:999px;font-size:15px}
 .gate{max-width:440px;margin:12vh auto;padding:0 20px;text-align:center}
-.gate b{font-size:40px;color:var(--green);font-weight:600;display:block}
+.gate b{font-size:40px;color:var(--accent);font-weight:600;display:block}
 .gate span{color:var(--gold)}
 .gate p{color:var(--muted)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px}
@@ -193,7 +195,7 @@ label textarea{min-height:72px;resize:vertical}
 .brand i em::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#7BD9A0;margin-inline-end:5px}
 .brand i em.late::before{background:#F0B94A}
 .lang{background:none;border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:999px;padding:1px 12px;font-size:13px;line-height:1.7}
-.gate .lang{border-color:var(--line);color:var(--green);margin-top:14px}
+.gate .lang{border-color:var(--line);color:var(--accent);margin-top:14px}
 header.top .brand,header.top nav.tabs{max-width:1148px;margin-inline:auto}
 main{padding-bottom:calc(80px + env(safe-area-inset-bottom,0px))}
 @media (max-width:560px){.body{grid-template-columns:minmax(0,1fr)}.row .t{min-width:46px}
@@ -217,6 +219,13 @@ main{padding-bottom:calc(80px + env(safe-area-inset-bottom,0px))}
 /* a computer screen: a wider page and wider form windows */
 @media (min-width:1100px){main{max-width:1180px;padding-inline:24px}dialog{width:min(720px,calc(100vw - 48px))}.kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}}
 @media (min-width:1400px){dialog{width:min(860px,calc(100vw - 48px))}}
+[data-theme=dark]{color-scheme:dark;
+  --green:#2E7357; --green-2:#4E9C7C; --leaf:#1B3529; --gold:#D4AF5A; --gold-soft:#3A3120; --gold-ink:#E8CC86;
+  --paper:#17211C; --mist:#0E1612; --ink:#E3EBE6; --muted:#97A79E; --line:#2A3833;
+  --danger:#F08C80; --danger-soft:#3B201D; --warn:#F2C46B; --warn-soft:#3A2E16;
+  --accent:#8ED2AE; --head:#0B1A14; --off:#26312C; --sky:#8CCBEE; --sky-soft:#15303D; --toast:#2E3D36}
+[data-theme=dark] dialog::backdrop{background:rgba(0,0,0,.6)}
+.theme{background:none;border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:999px;padding:1px 10px;font-size:13px;line-height:1.7}
 </style>
 </head>
 <body>
@@ -240,6 +249,15 @@ document.documentElement.dir = EN ? "ltr" : "rtl";
 document.title = L("دارك | منصة العمليات", "Darak | Operations Platform");
 // a range or an order reads in the direction of the page
 const ARROW = L("←", "→");
+const themeBtn = () => { const dk = document.documentElement.dataset.theme === "dark"; return `<button type="button" class="theme" data-theme-toggle title="${dk ? L("الوضع الفاتح", "Light mode") : L("الوضع الليلي", "Dark mode")}" aria-label="${dk ? L("الوضع الفاتح", "Light mode") : L("الوضع الليلي", "Dark mode")}">${dk ? "☀️" : "🌙"}</button>`; };
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-theme-toggle]");
+  if (!b) return;
+  const dk = document.documentElement.dataset.theme !== "dark";
+  if (dk) document.documentElement.dataset.theme = "dark"; else delete document.documentElement.dataset.theme;
+  try { localStorage.setItem("darak_ops_theme", dk ? "dark" : "light"); } catch {}
+  b.outerHTML = themeBtn();
+});
 const langBtn = () => `<button type="button" class="lang" data-lang="${L("en", "ar")}">${L("English", "العربية")}</button>`;
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-lang]"); if (!b) return; try { localStorage.setItem("darak_ops_lang", b.dataset.lang); } catch {} location.reload(); });
 // a section or product by the name in the page's language (the Arabic name when it has no English one)
@@ -434,7 +452,7 @@ function pulseDraw() { const i = $(".brand i"); if (i) i.innerHTML = L("منصة
 // ---------- shell ----------
 const TABS = [["today", L("اليوم", "Today")], ["cal", L("الحجز والتقويم", "Bookings and calendar")], ["orders", L("الطلبات", "Orders")], ["sections", L("الأقسام والمواعيد", "Sections and schedules")], ["products", L("المنتجات", "Products")], ["subs", L("العملاء", "Customers")], ["team", L("الفريق", "Team")], ["exec", L("سجل التنفيذ", "Service log")], ["faq", L("الردود الجاهزة", "Saved replies")]];
 function shell() {
-  $("#app").innerHTML = `<header class="top"><div class="brand"><b>${L(`دارك`, `Darak`)}</b><span>${L(`لراحة بالك وأكثر`, `Peace of mind, and more`)}</span><i>${L(`منصة العمليات`, `Operations platform`)}${pulseText()}</i>${langBtn()}</div>
+  $("#app").innerHTML = `<header class="top"><div class="brand"><b>${L(`دارك`, `Darak`)}</b><span>${L(`لراحة بالك وأكثر`, `Peace of mind, and more`)}</span><i>${L(`منصة العمليات`, `Operations platform`)}${pulseText()}</i>${themeBtn()}${langBtn()}</div>
     <nav class="tabs" role="tablist">${TABS.map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${t}</button>`).join("")}</nav></header><main id="view"></main>`;
   $("nav.tabs").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) { S.tab = b.dataset.tab; shell(); render(); } };
   // on a phone the open tab is brought into view in the sideways row
