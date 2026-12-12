@@ -721,6 +721,7 @@ function viewVisit(x) {
       ${row(L("الفريق", "Team"), esc(team?.name || "—"))}`}
       ${row(L("العنوان", "Address"), `${place}${x.map ? `${place ? " · " : ""}<a href="${esc(x.map)}" target="_blank" rel="noopener">${L("الخريطة", "Map")}</a>` : ""}`)}
       ${row(L("السعر", "Price"), !x.subscriptionId && x.price ? esc(money(x.price)) : "")}
+      ${row(L("رقم الطلب في سلة", "Salla order number"), x.orderNo ? `<span class="num">${esc(x.orderNo)}</span>` : "")}
       ${row(L("ملاحظات العميل", "Customer notes"), esc(x.notes || "").replace(/\n/g, "<br>"))}
       ${row(L("ملاحظات للفريق", "Notes for the team"), esc(x.siteNotes || "").replace(/\n/g, "<br>"))}
     </dl>
@@ -805,6 +806,7 @@ function editVisit(x, preset) {
     <label data-visit-only>${L(`الوقت`, `Time`)}<input name="time" type="time" step="900" value="${esc(x.time)}"></label>
     <div class="full" data-visit-only><div class="hint" id="slotHint">${L(`اختر التاريخ لعرض مواعيد القسم.`, `Choose a date to see the section's times.`)}</div><div class="slots" id="slots"></div></div>
     <label>${L(`السعر`, `Price`)}<input name="price" inputmode="decimal" class="num" value="${esc(x.price ?? 0)}"></label>
+    <label>${L(`رقم الطلب في سلة`, `Salla order number`)}<input name="orderNo" class="num" value="${esc(x.orderNo || "")}"></label>
     <label data-visit-only>${L(`الفريق`, `Team`)}<select name="staffId"><option value="">${L(`بدون`, `None`)}</option>${S.staff.filter((t) => t.active).map((t) => `<option value="${t.id}" ${t.id === x.staffId ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></label>
     <label>${L(`الحي أو العنوان`, `District or address`)}<input name="district" value="${esc(x.district || "")}"></label>
     <label>${L(`رابط الموقع`, `Location link`)}<input name="map" class="num" value="${esc(x.map || "")}"></label>
