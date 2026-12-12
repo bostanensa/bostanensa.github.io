@@ -713,7 +713,7 @@ function viewVisit(x) {
   const place = [x.nationalAddress, x.district].map((t) => String(t || "").trim()).filter((t, i, a) => t && a.indexOf(t) === i).map(esc).join(" · ");
   const body = `
     <div class="full">${pillOf(x)} ${pay}</div>
-    <div class="full card" id="vNote" style="margin:0" ${x.crewNote || x.photos ? "" : "hidden"}><div class="meta">${L("من الفريق", "From the team")}</div><div id="vNoteText">${esc(x.crewNote || "").replace(/\n/g, "<br>")}</div><div class="pics" id="vPics"></div><div id="vReport" hidden><div class="bar" style="margin:10px 0 0;gap:8px"><button type="button" class="btn quiet" id="rPrev" title="${L(`معاينة التقرير`, `Preview report`)}" aria-label="${L(`معاينة التقرير`, `Preview report`)}">👁️</button>${otherBrand(x.brandId) ? "" : `<button type="button" class="btn" id="rSend" title="${L(`اعتماد وإرسال للعميل`, `Approve and send to customer`)}" aria-label="${L(`اعتماد وإرسال للعميل`, `Approve and send to customer`)}">📤</button>`}<button type="button" class="btn quiet" id="rAdd" title="${L(`إضافة صور`, `Add photos`)}" aria-label="${L(`إضافة صور`, `Add photos`)}">➕</button><input type="file" id="rFile" accept="image/*" multiple hidden><span class="hint" id="rInfo"></span></div><div id="rLog" style="margin-top:8px"></div></div></div>
+    <div class="full card" id="vNote" style="margin:0" ${x.crewNote || x.photos ? "" : "hidden"}><div class="meta">${L("من الفريق", "From the team")}</div><div id="vNoteText">${esc(x.crewNote || "").replace(/\n/g, "<br>")}</div><div class="pics" id="vPics"></div><div id="vReport" hidden><div class="bar" style="margin:10px 0 0;gap:8px"><button type="button" class="btn quiet" id="rPrev" title="${L(`معاينة التقرير`, `Preview report`)}" aria-label="${L(`معاينة التقرير`, `Preview report`)}">👁️</button>${otherBrand(x.brandId) ? "" : `<button type="button" class="btn" id="rSend" title="${L(`اعتماد وإرسال للعميل`, `Approve and send to customer`)}" aria-label="${L(`اعتماد وإرسال للعميل`, `Approve and send to customer`)}">📤</button>`}<button type="button" class="btn quiet" id="rAdd" title="${L(`إضافة صور`, `Add photos`)}" aria-label="${L(`إضافة صور`, `Add photos`)}">➕</button><input type="file" id="rFile" accept="image/*" multiple hidden></div></div></div>
     <dl class="kv full">
       ${row(L("العميل", "Customer"), `${esc(x.customer || "")}${x.phone ? ` · <a class="num" href="tel:${esc(localPhone(x.phone))}">${esc(localPhone(x.phone))}</a>` : ""}`)}
       ${row(L("الخدمة", "Service"), esc([s ? (s.emoji || "") + " " + secName(s) : "", svcQ(x)].filter(Boolean).join(" · ")))}
@@ -757,11 +757,7 @@ function viewVisit(x) {
       const pics = r.pics || r.photos.map((u) => ({ id: "", url: u, kind: "" }));
       $("#vPics", d).innerHTML = pics.map((p) => `<div class="pic ${p.kind === "out" ? "out" : ""}"><a href="${esc(p.url)}" target="_blank" rel="noopener"><img src="${esc(p.url)}" alt="" loading="lazy"></a>${r.report && p.id ? `<select data-kind="${esc(p.id)}">${p.kind ? "" : `<option value="" selected disabled>${L("بدون تصنيف", "Not placed")}</option>`}${Object.entries(KIND).map(([k, t]) => `<option value="${k}" ${p.kind === k ? "selected" : ""}>${t}</option>`).join("")}</select>` : ""}</div>`).join("");
       if (canAdd || (r.report && r.pics?.length)) {
-        const when = (iso) => { const t = new Date(Date.parse(iso) + 3 * 3600000).toISOString(); return `${dayLabel(t.slice(0, 10))} · ${time12(t.slice(11, 16))}`; };
         $("#vReport", d).hidden = false;
-        $("#rInfo", d).textContent = r.reportSentAt ? L(`أُرسل للعميل ${when(r.reportSentAt)}`, `Sent to the customer ${when(r.reportSentAt)}`) : "";
-        const showLog = (list) => { $("#rLog", d).innerHTML = list && list.length ? repTable(list, false) : ""; };
-        showLog(r.reports);
         $("#vPics", d).onchange = async (e) => {
           const sel = e.target.closest("[data-kind]");
           if (!sel) return;
@@ -806,15 +802,22 @@ function viewVisit(x) {
           send.disabled = true;
           const res = await api("report.send", { id: x.id });
           send.disabled = false;
-          api("report.log", { visitId: x.id }).then((g) => g.ok && showLog(g.log));
-          if (res.ok) { toast(L("أُرسل التقرير للعميل", "Report sent to the customer")); $("#rInfo", d).textContent = L("أُرسل للعميل الآن", "Sent to the customer just now"); return; }
+          api("report.log", { visitId: x.id }).then((g) => g.ok && d.open && steps(g.log));
+          if (res.ok) { toast(L("أُرسل التقرير للعميل", "Report sent to the customer")); return; }
           if (res.url && confirm(`${res.error}\n\n${L("تفتح التقرير عشان تنزّله؟", "Open the report to download it?")}`)) window.open(res.url, "_blank");
           else if (!res.url) alert(res.error || L("تعذر الإرسال", "Unable to send"));
         };
       }
     }
     const at = (iso) => { const t = new Date(Date.parse(iso) + 3 * 3600000).toISOString(); return `${dayLabel(t.slice(0, 10))} · ${time12(t.slice(11, 16))}`; };
-    $("#vSteps", d).innerHTML = r.steps.length ? r.steps.map((st) => `<li><b>${esc(x.kind === "purchase" && st.s === "done" ? stLabel(x) : STEP[st.s] || st.s)}</b><span class="num">${esc(at(st.at))}</span>${st.by || st.eta ? `<span class="hint" style="grid-column:1 / -1">${esc([BY[st.by] || st.by, st.eta ? L(`الوصول خلال ${st.eta} دقيقة`, `Arrival in ${st.eta} min`) : ""].filter(Boolean).join(" · "))}</span>` : ""}</li>`).join("") : `<li class="hint">—</li>`;
+    // the order's history: its steps, then each sending of the report in time order (the report closes the order's cycle)
+    function steps(reports) {
+      const rows = [...r.steps.map((st) => ({ at: st.at, html: `<li><b>${esc(x.kind === "purchase" && st.s === "done" ? stLabel(x) : STEP[st.s] || st.s)}</b><span class="num">${esc(at(st.at))}</span>${st.by || st.eta ? `<span class="hint" style="grid-column:1 / -1">${esc([BY[st.by] || st.by, st.eta ? L(`الوصول خلال ${st.eta} دقيقة`, `Arrival in ${st.eta} min`) : ""].filter(Boolean).join(" · "))}</span>` : ""}</li>` })),
+        ...(reports || []).map((g) => ({ at: g.at, html: `<li><b>${g.status === "sent" ? L("📤 انرسل التقرير", "📤 Report sent") : L("⚠️ ما انرسل التقرير", "⚠️ Report not sent")}</b><span class="num">${esc(at(g.at))}</span><span class="hint" style="grid-column:1 / -1">${esc([g.mode === "auto" ? L("تلقائي", "Automatic") : L("يدوي", "Manual"), g.channel === "template" ? L("قالب", "Template") : "", g.status === "sent" ? "" : REP_WHY()[g.reason] || ""].filter(Boolean).join(" · "))}${g.status === "sent" ? ` <button type="button" class="btn quiet" style="padding:2px 10px;margin-inline-start:6px" data-rfile="${esc(g.id)}">${L(`تنزيل`, `Download`)}</button>` : ""}</span></li>` }))]
+        .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+      $("#vSteps", d).innerHTML = rows.length ? rows.map((o) => o.html).join("") : `<li class="hint">—</li>`;
+    }
+    steps(r.reports);
   });
 }
 function editVisit(x, preset) {
