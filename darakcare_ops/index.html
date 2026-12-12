@@ -1235,7 +1235,7 @@ function subForm(c, x) {
 // "time for your next visit": the reminder to subscribers some days after their last visit. Settings, who is due next, and what went out.
 const DELIV = { sent: [L("أُرسل", "Sent"), "off"], delivered: [L("وصل", "Delivered"), ""], read: [L("انقرأ", "Read"), ""], failed: [L("فشل", "Failed"), "bad"], sending: [L("جاري", "Sending"), "wait"] };
 // ---------- the report record: every send of a visit report, with the PDF exactly as it went out ----------
-const REP_WHY = () => ({ no_window: L("العميل خارج نافذة 24 ساعة", "Outside the 24-hour window"), template_failed: L("القالب ما انرسل", "Template not sent"), send_failed: L("تعذر الإرسال", "Not sent"), other_brand: L("براند آخر", "Another brand"), no_photos: L("بدون صور", "No photos"), no_phone: L("بدون جوال", "No mobile"), no_key: L("مفتاح واتساب", "WhatsApp key") });
+const REP_WHY = () => ({ no_window: L("العميل خارج نافذة 24 ساعة", "Outside the 24-hour window"), template_failed: L("القالب ما انرسل", "Template not sent"), send_failed: L("تعذر الإرسال", "Not sent"), other_brand: L("براند آخر", "Another brand"), no_photos: L("بدون صور", "No photos"), no_phone: L("بدون جوال", "No mobile"), no_key: L("مفتاح واتساب", "WhatsApp key"), delivery_failed: L("واتساب رفض الملف", "WhatsApp refused the file") });
 const repWhen = (iso) => { const t = new Date(Date.parse(iso) + 3 * 3600000).toISOString(); return `${t.slice(0, 10)} ${time12(t.slice(11, 16))}`; };
 function repTable(list, who = true) {
   if (!list || !list.length) return `<p class="hint">${L(`ما فيه تقارير مرسلة`, `No reports sent`)}</p>`;
