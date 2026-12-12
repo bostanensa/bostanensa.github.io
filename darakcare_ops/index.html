@@ -713,7 +713,7 @@ function viewVisit(x) {
   const place = [x.nationalAddress, x.district].map((t) => String(t || "").trim()).filter((t, i, a) => t && a.indexOf(t) === i).map(esc).join(" · ");
   const body = `
     <div class="full">${pillOf(x)} ${pay}</div>
-    <div class="full card" id="vNote" style="margin:0" ${x.crewNote || x.photos ? "" : "hidden"}><div class="meta">${L("من الفريق", "From the team")}</div><div id="vNoteText">${esc(x.crewNote || "").replace(/\n/g, "<br>")}</div><div class="pics" id="vPics"></div><div id="vReport" hidden><div class="bar" style="margin:10px 0 0;gap:8px"><button type="button" class="btn quiet" id="rPrev">${L(`معاينة التقرير`, `Preview report`)}</button>${otherBrand(x.brandId) ? "" : `<button type="button" class="btn" id="rSend">${L(`اعتماد وإرسال للعميل`, `Approve and send to customer`)}</button>`}<span class="hint" id="rInfo"></span></div><div id="rLog" style="margin-top:8px"></div></div></div>
+    <div class="full card" id="vNote" style="margin:0" ${x.crewNote || x.photos ? "" : "hidden"}><div class="meta">${L("من الفريق", "From the team")}</div><div id="vNoteText">${esc(x.crewNote || "").replace(/\n/g, "<br>")}</div><div class="pics" id="vPics"></div><div id="vReport" hidden><div class="bar" style="margin:10px 0 0;gap:8px"><button type="button" class="btn quiet" id="rPrev" title="${L(`معاينة التقرير`, `Preview report`)}" aria-label="${L(`معاينة التقرير`, `Preview report`)}">👁️</button>${otherBrand(x.brandId) ? "" : `<button type="button" class="btn" id="rSend" title="${L(`اعتماد وإرسال للعميل`, `Approve and send to customer`)}" aria-label="${L(`اعتماد وإرسال للعميل`, `Approve and send to customer`)}">📤</button>`}<button type="button" class="btn quiet" id="rAdd" title="${L(`إضافة صور`, `Add photos`)}" aria-label="${L(`إضافة صور`, `Add photos`)}">➕</button><input type="file" id="rFile" accept="image/*" multiple hidden><span class="hint" id="rInfo"></span></div><div id="rLog" style="margin-top:8px"></div></div></div>
     <dl class="kv full">
       ${row(L("العميل", "Customer"), `${esc(x.customer || "")}${x.phone ? ` · <a class="num" href="tel:${esc(localPhone(x.phone))}">${esc(localPhone(x.phone))}</a>` : ""}`)}
       ${row(L("الخدمة", "Service"), esc([s ? (s.emoji || "") + " " + secName(s) : "", svcQ(x)].filter(Boolean).join(" · ")))}
@@ -747,14 +747,16 @@ function viewVisit(x) {
     if (vp) vp.textContent = r.plan ? `${PLAN[r.plan.plan] || r.plan.plan} · ${L(`الباقي ${r.plan.visits_total - r.plan.visits_used} من ${r.plan.visits_total}`, `${r.plan.visits_total - r.plan.visits_used} of ${r.plan.visits_total} left`)} · ${L("ينتهي", "ends")} ${r.plan.ends_on}${r.plan.active ? "" : " · " + L("موقوف", "Inactive")}` : L("ما تفعّل", "Not active");
     // the team's note is read once its order is opened
     if (!x.noteSeen) { x.noteSeen = true; const row = $(`[data-visit="${x.id}"] .sub`); if (row) row.textContent = row.textContent.replace(L(" · ملاحظة جديدة من الفريق", " · New note from the team"), ""); }
-    if (r.crewNote || r.photos.length) {
+    // photos can be added from here to any visit whose section has a report (not to a purchase or a cancelled order)
+    const canAdd = r.report && x.kind !== "purchase" && x.status !== "cancelled";
+    if (r.crewNote || r.photos.length || canAdd) {
       $("#vNote", d).hidden = false;
       $("#vNoteText", d).innerHTML = esc(r.crewNote).replace(/\n/g, "<br>");
       // each photo with its place in the visit report (before / after / left out); the report goes out only from the button below
       const KIND = { before: L("قبل", "Before"), after: L("بعد", "After"), out: L("مستبعدة", "Left out") };
       const pics = r.pics || r.photos.map((u) => ({ id: "", url: u, kind: "" }));
       $("#vPics", d).innerHTML = pics.map((p) => `<div class="pic ${p.kind === "out" ? "out" : ""}"><a href="${esc(p.url)}" target="_blank" rel="noopener"><img src="${esc(p.url)}" alt="" loading="lazy"></a>${r.report && p.id ? `<select data-kind="${esc(p.id)}">${p.kind ? "" : `<option value="" selected disabled>${L("بدون تصنيف", "Not placed")}</option>`}${Object.entries(KIND).map(([k, t]) => `<option value="${k}" ${p.kind === k ? "selected" : ""}>${t}</option>`).join("")}</select>` : ""}</div>`).join("");
-      if (r.report && r.pics?.length) {
+      if (canAdd || (r.report && r.pics?.length)) {
         const when = (iso) => { const t = new Date(Date.parse(iso) + 3 * 3600000).toISOString(); return `${dayLabel(t.slice(0, 10))} · ${time12(t.slice(11, 16))}`; };
         $("#vReport", d).hidden = false;
         $("#rInfo", d).textContent = r.reportSentAt ? L(`أُرسل للعميل ${when(r.reportSentAt)}`, `Sent to the customer ${when(r.reportSentAt)}`) : "";
@@ -772,6 +774,31 @@ function viewVisit(x) {
           const res = await api("report.build", { id: x.id });
           if (res.ok && res.url) { if (w) w.location = res.url; else location.href = res.url; }
           else { if (w) w.close(); alert(res.error || L("تعذر إنشاء التقرير", "Unable to build the report")); }
+        };
+        // ➕ photos from this device: made smaller in the browser (longest side 1600 px), then added to the visit one by one
+        const shrink = async (file) => {
+          const img = await createImageBitmap(file);
+          const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+          const c = document.createElement("canvas");
+          c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          return c.toDataURL("image/jpeg", 0.85);
+        };
+        const add = $("#rAdd", d), file = $("#rFile", d);
+        add.onclick = () => file.click();
+        file.onchange = async () => {
+          const list = [...file.files];
+          if (!list.length) return;
+          add.disabled = true;
+          let n = 0, bad = "";
+          for (const f of list) {
+            add.textContent = `${n + 1}/${list.length}`;
+            try { const res = await api("report.photo", { id: x.id, data: await shrink(f) }); if (res.ok) n++; else bad = res.error || bad; }
+            catch { bad = L("تعذر قراءة الصورة", "Unable to read the image"); }
+          }
+          add.disabled = false; add.textContent = "➕"; file.value = "";
+          if (bad) alert(bad);
+          if (n) { toast(L(`أُضيفت ${n} صور`, `${n} photos added`)); if (d.open) viewVisit(x); }
         };
         const send = $("#rSend", d);
         if (send) send.onclick = async () => {
