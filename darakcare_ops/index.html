@@ -390,6 +390,7 @@ function time12(t) {
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? L("ص", "am") : L("م", "pm")}`;
 }
 const pillOf = (v) => {
+  if (v.kind === "purchase" && v.status === "done") return `<span class="pill gold">${L("اشتراك مفعّل", "Subscription active")}</span>`;
   const c = v.status === "awaiting_payment" || v.status === "new" ? "wait" : v.status === "cancelled" ? "bad" : v.status === "done" ? "off" : "";
   return `<span class="pill ${c}">${STATUS[v.status] || v.status}</span>`;
 };
@@ -700,8 +701,10 @@ function rowVisit(x) {
     <span class="end">${otherBrand(x.brandId) ? `<span class="pill off">${esc(otherBrand(x.brandId))}</span>` : ""}${pillOf(x)}${pay}</span><span class="sub">${s ? esc((s.emoji || "") + " " + secName(s)) : L("بدون قسم", "No section")}${x.service ? " · " + esc(svcQ(x)) : ""}${x.district ? " · " + esc(x.district) : ""}${!x.noteSeen ? L(" · ملاحظة جديدة من الفريق", " · New note from the team") : ""}</span></button>`;
 }
 // an order's page: what the team sent first (note and photos), then the order, then its history. Changes are made from «تعديل».
-const BY = { whatsapp: L("العميل (واتساب)", "Customer (WhatsApp)"), manual: L("المكتب", "Office") };
+const BY = { whatsapp: L("العميل (واتساب)", "Customer (WhatsApp)"), manual: L("المكتب", "Office"), "تفعيل الاشتراك": L("تفعيل الاشتراك", "Subscription activated") };
 const STEP = { ...STATUS, created: L("أُنشئ الطلب", "Order created") };
+// an order's status in words: a purchase that opened its subscription reads "subscription active"
+const stLabel = (v) => (v.kind === "purchase" && v.status === "done" ? L("اشتراك مفعّل", "Subscription active") : STATUS[v.status] || v.status);
 function viewVisit(x) {
   if (!x) return editVisit(null);
   const s = secOf(x.sectionId), team = S.staff.find((t) => t.id === x.staffId);
@@ -714,8 +717,8 @@ function viewVisit(x) {
     <dl class="kv full">
       ${row(L("العميل", "Customer"), `${esc(x.customer || "")}${x.phone ? ` · <a class="num" href="tel:${esc(localPhone(x.phone))}">${esc(localPhone(x.phone))}</a>` : ""}`)}
       ${row(L("الخدمة", "Service"), esc([s ? (s.emoji || "") + " " + secName(s) : "", svcQ(x)].filter(Boolean).join(" · ")))}
-      ${row(L("الموعد", "Time"), x.date ? esc(`${dayLabel(x.date)}${x.time ? " · " + time12(x.time) : ""}`) : L("بدون موعد", "Not scheduled"))}
-      ${row(L("الفريق", "Team"), esc(team?.name || "—"))}
+      ${x.kind === "purchase" ? `<dt>${L("الاشتراك", "Subscription")}</dt><dd id="vPlan">—</dd>` : `${row(L("الموعد", "Time"), x.date ? esc(`${dayLabel(x.date)}${x.time ? " · " + time12(x.time) : ""}`) : L("بدون موعد", "Not scheduled"))}
+      ${row(L("الفريق", "Team"), esc(team?.name || "—"))}`}
       ${row(L("العنوان", "Address"), `${place}${x.map ? `${place ? " · " : ""}<a href="${esc(x.map)}" target="_blank" rel="noopener">${L("الخريطة", "Map")}</a>` : ""}`)}
       ${row(L("السعر", "Price"), !x.subscriptionId && x.price ? esc(money(x.price)) : "")}
       ${row(L("ملاحظات العميل", "Customer notes"), esc(x.notes || "").replace(/\n/g, "<br>"))}
@@ -739,6 +742,8 @@ function viewVisit(x) {
   });
   api("visits.detail", { id: x.id }).then((r) => {
     if (!r.ok || !d.open || !$("#vSteps", d)) return;
+    const vp = $("#vPlan", d);
+    if (vp) vp.textContent = r.plan ? `${PLAN[r.plan.plan] || r.plan.plan} · ${L(`الباقي ${r.plan.visits_total - r.plan.visits_used} من ${r.plan.visits_total}`, `${r.plan.visits_total - r.plan.visits_used} of ${r.plan.visits_total} left`)} · ${L("ينتهي", "ends")} ${r.plan.ends_on}${r.plan.active ? "" : " · " + L("موقوف", "Inactive")}` : L("ما تفعّل", "Not active");
     // the team's note is read once its order is opened
     if (!x.noteSeen) { x.noteSeen = true; const row = $(`[data-visit="${x.id}"] .sub`); if (row) row.textContent = row.textContent.replace(L(" · ملاحظة جديدة من الفريق", " · New note from the team"), ""); }
     if (r.crewNote || r.photos.length) {
@@ -781,7 +786,7 @@ function viewVisit(x) {
       }
     }
     const at = (iso) => { const t = new Date(Date.parse(iso) + 3 * 3600000).toISOString(); return `${dayLabel(t.slice(0, 10))} · ${time12(t.slice(11, 16))}`; };
-    $("#vSteps", d).innerHTML = r.steps.length ? r.steps.map((st) => `<li><b>${esc(STEP[st.s] || st.s)}</b><span class="num">${esc(at(st.at))}</span>${st.by || st.eta ? `<span class="hint" style="grid-column:1 / -1">${esc([BY[st.by] || st.by, st.eta ? L(`الوصول خلال ${st.eta} دقيقة`, `Arrival in ${st.eta} min`) : ""].filter(Boolean).join(" · "))}</span>` : ""}</li>`).join("") : `<li class="hint">—</li>`;
+    $("#vSteps", d).innerHTML = r.steps.length ? r.steps.map((st) => `<li><b>${esc(x.kind === "purchase" && st.s === "done" ? stLabel(x) : STEP[st.s] || st.s)}</b><span class="num">${esc(at(st.at))}</span>${st.by || st.eta ? `<span class="hint" style="grid-column:1 / -1">${esc([BY[st.by] || st.by, st.eta ? L(`الوصول خلال ${st.eta} دقيقة`, `Arrival in ${st.eta} min`) : ""].filter(Boolean).join(" · "))}</span>` : ""}</li>`).join("") : `<li class="hint">—</li>`;
   });
 }
 function editVisit(x, preset) {
@@ -796,11 +801,11 @@ function editVisit(x, preset) {
     <label>${L(`القسم`, `Section`)}<select name="sectionId">${secOpts}</select></label>
     <label>${L(`المنتج`, `Product`)}<select name="productId"></select></label>
     <label id="qtyBox" hidden>${L(`العدد`, `Quantity`)}<input name="qty" type="number" min="1" max="99" inputmode="numeric" class="num" value="${esc(x.qty || 1)}"></label>
-    <label>${L(`التاريخ`, `Date`)}<input name="date" type="date" value="${esc(x.date)}"></label>
-    <label>${L(`الوقت`, `Time`)}<input name="time" type="time" step="900" value="${esc(x.time)}"></label>
-    <div class="full"><div class="hint" id="slotHint">${L(`اختر التاريخ لعرض مواعيد القسم.`, `Choose a date to see the section's times.`)}</div><div class="slots" id="slots"></div></div>
+    <label data-visit-only>${L(`التاريخ`, `Date`)}<input name="date" type="date" value="${esc(x.date)}"></label>
+    <label data-visit-only>${L(`الوقت`, `Time`)}<input name="time" type="time" step="900" value="${esc(x.time)}"></label>
+    <div class="full" data-visit-only><div class="hint" id="slotHint">${L(`اختر التاريخ لعرض مواعيد القسم.`, `Choose a date to see the section's times.`)}</div><div class="slots" id="slots"></div></div>
     <label>${L(`السعر`, `Price`)}<input name="price" inputmode="decimal" class="num" value="${esc(x.price ?? 0)}"></label>
-    <label>${L(`الفريق`, `Team`)}<select name="staffId"><option value="">${L(`بدون`, `None`)}</option>${S.staff.filter((t) => t.active).map((t) => `<option value="${t.id}" ${t.id === x.staffId ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></label>
+    <label data-visit-only>${L(`الفريق`, `Team`)}<select name="staffId"><option value="">${L(`بدون`, `None`)}</option>${S.staff.filter((t) => t.active).map((t) => `<option value="${t.id}" ${t.id === x.staffId ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></label>
     <label>${L(`الحي أو العنوان`, `District or address`)}<input name="district" value="${esc(x.district || "")}"></label>
     <label>${L(`رابط الموقع`, `Location link`)}<input name="map" class="num" value="${esc(x.map || "")}"></label>
     <label class="full">${L(`ملاحظات العميل`, `Customer notes`)}<textarea name="notes">${esc(x.notes || "")}</textarea></label>
@@ -831,7 +836,8 @@ function editVisit(x, preset) {
     const r = await api("visits.save", { visit: { ...f, id: x.id, service } });
     if (r.ok) {
       render();
-      if (r.notify && !r.notify.sent) { alert(L("تم حفظ الطلب، لكن تأكيد الموعد لم يُرسل للعميل.\n", "The order has been saved, but the booking confirmation was not sent to the customer.\n") + r.notify.why); }
+      if (r.warn) alert(r.warn);
+      else if (r.notify && !r.notify.sent) { alert(L("تم حفظ الطلب، لكن تأكيد الموعد لم يُرسل للعميل.\n", "The order has been saved, but the booking confirmation was not sent to the customer.\n") + r.notify.why); }
       else toast(r.notify?.sent ? L("تم الحفظ، وأُرسل التأكيد للعميل", "Saved, and the confirmation has been sent to the customer") : L("تم الحفظ", "Saved"));
     }
     return r;
@@ -846,8 +852,7 @@ function editVisit(x, preset) {
     if (other && $("#subBox")) { $("#subBox").hidden = true; f.useSubscription.checked = false; }
   };
   const fillProducts = () => {
-    // a subscription product (it grants a plan) is sold from the customer's record, never booked as a visit
-    const list = S.products.filter((p) => p.section_id === f.sectionId.value && (p.brand_id || HOME) === brandNow() && !p.grants_plan && (p.active || p.id === x.productId));
+    const list = S.products.filter((p) => p.section_id === f.sectionId.value && (p.brand_id || HOME) === brandNow() && (p.active || p.id === x.productId));
     f.productId.innerHTML = `<option value="">${L(`بدون`, `None`)}</option>` + list.map((p) => `<option value="${p.id}" ${p.id === x.productId ? "selected" : ""}>${esc(prodName(p))} (${money(p.price)})</option>`).join("");
   };
   const loadSlots = async () => {
@@ -875,14 +880,24 @@ function editVisit(x, preset) {
         ? `<b>${esc(r.customer.code || "")}</b> · ${esc(named ? r.customer.name : L("بدون اسم مسجل", "No name on record"))}${r.customer.district ? " · " + esc(r.customer.district) : ""}<br>${r.sub ? L(`اشتراك ${PLAN[r.sub.plan]}: المتبقي ${r.sub.visits_total - r.sub.visits_used} من ${r.sub.visits_total}`, `${PLAN[r.sub.plan]} subscription: ${r.sub.visits_total - r.sub.visits_used} of ${r.sub.visits_total} visits remaining`) : L("لا يوجد اشتراك ساري برصيد في هذا القسم", "No active subscription with visits remaining in this section")}${r.customer.note ? "<br>" + esc(r.customer.note) : ""}`
         : L("رقم جديد، غير مسجل في العملاء.", "New number, not yet registered as a customer.");
     }
-    if (r.sub && brandNow() === HOME) { box.hidden = false; f.useSubscription.checked = true; $("#subText").textContent = L(`خصم من اشتراك ${PLAN[r.sub.plan]} (المتبقي ${r.sub.visits_total - r.sub.visits_used} من ${r.sub.visits_total})`, `Deduct from the ${PLAN[r.sub.plan]} subscription (${r.sub.visits_total - r.sub.visits_used} of ${r.sub.visits_total} visits remaining)`); }
+    if (r.sub && brandNow() === HOME && !S.products.find((q) => q.id === f.productId.value)?.grants_plan) { box.hidden = false; f.useSubscription.checked = true; $("#subText").textContent = L(`خصم من اشتراك ${PLAN[r.sub.plan]} (المتبقي ${r.sub.visits_total - r.sub.visits_used} من ${r.sub.visits_total})`, `Deduct from the ${PLAN[r.sub.plan]} subscription (${r.sub.visits_total - r.sub.visits_used} of ${r.sub.visits_total} visits remaining)`); }
     else { box.hidden = true; f.useSubscription.checked = false; }
   };
   fillProducts(); loadSlots(); brandLock();
   if (f.brandId) f.brandId.onchange = () => { fillProducts(); brandLock(); checkSub(); };
   f.sectionId.onchange = () => { fillProducts(); qtyShow(); loadSlots(); checkSub(); };
   // the count shows once a product is picked; the price follows the product's price times the count, and stays editable
-  const qtyShow = () => { const p = S.products.find((q) => q.id === f.productId.value); $("#qtyBox", d).hidden = !p; if (!p) f.qty.value = 1; return p; };
+  const qtyShow = () => {
+    const p = S.products.find((q) => q.id === f.productId.value);
+    $("#qtyBox", d).hidden = !p || !!p.grants_plan; if (!p || p.grants_plan) f.qty.value = 1;
+    // a subscription purchase: no time, no team, nothing drawn from a subscription, no booking confirmation
+    const buy = !!p?.grants_plan;
+    d.querySelectorAll("[data-visit-only]").forEach((el) => (el.hidden = buy));
+    if (buy) { f.date.value = ""; f.time.value = ""; f.staffId.value = ""; }
+    const sb = $("#subBox", d); if (sb && buy) { sb.hidden = true; f.useSubscription.checked = false; }
+    const nb = $("#notifyBox", d); if (nb) { nb.hidden = buy || brandNow() !== HOME; if (buy) f.notify.checked = false; }
+    return p;
+  };
   const reprice = () => { const p = qtyShow(); if (p) f.price.value = Math.round(Number(p.price) * Math.max(1, Math.round(Number(f.qty.value)) || 1) * 100) / 100; };
   f.productId.onchange = () => { const p = qtyShow(); if (p && isNew) reprice(); };
   f.qty.oninput = reprice;
@@ -1150,9 +1165,9 @@ async function custHistory(c, d) {
   const state = (x) => (!x.active ? L("موقوف", "Inactive") : x.ends_on < t ? L("منتهي", "Expired") : L("ساري", "Active"));
   box.innerHTML = `
     <div class="bar" style="margin-top:6px"><h4 style="margin:0;margin-inline-end:auto">${L(`الاشتراكات`, `Subscriptions`)}</h4><button type="button" class="btn quiet" id="addSub">${L(`＋ إضافة اشتراك`, `＋ Add subscription`)}</button></div>
-    ${subs.length ? `<div class="list scroll"><table><thead><tr><th>${L(`النوع`, `Type`)}</th><th>${L(`الفترة`, `Period`)}</th><th>${L(`الرصيد`, `Balance`)}</th><th>${L(`الحالة`, `Status`)}</th><th></th></tr></thead><tbody>${subs.map((x, i) => `<tr><td>${esc(PLAN[x.plan] || x.plan)}${x.national_address ? `<br><span class="hint num">🏠 ${esc(x.national_address)}</span>` : ""}</td><td class="num">${esc(x.starts_on)} ${ARROW} ${esc(x.ends_on)}</td><td class="num">${x.visits_total - x.visits_used} ${L(`من`, `of`)} ${x.visits_total}</td><td>${state(x)}</td><td><button type="button" class="btn quiet" data-sub="${i}">${L(`تعديل`, `Edit`)}</button></td></tr>`).join("")}</tbody></table></div>` : `<p class="hint">${L(`لا يوجد اشتراك مسجل.`, `No subscriptions on record.`)}</p>`}
+    ${subs.length ? `<div class="list scroll"><table><thead><tr><th>${L(`النوع`, `Type`)}</th><th>${L(`الفترة`, `Period`)}</th><th>${L(`الرصيد`, `Balance`)}</th><th>${L(`الحالة`, `Status`)}</th><th></th></tr></thead><tbody>${subs.map((x, i) => `<tr><td>${esc(PLAN[x.plan] || x.plan)}${x.purchase?.no ? ` <span class="hint num">#${x.purchase.no}</span>` : ""}${x.national_address ? `<br><span class="hint num">🏠 ${esc(x.national_address)}</span>` : ""}</td><td class="num">${esc(x.starts_on)} ${ARROW} ${esc(x.ends_on)}</td><td class="num">${x.visits_total - x.visits_used} ${L(`من`, `of`)} ${x.visits_total}</td><td>${state(x)}</td><td><button type="button" class="btn quiet" data-sub="${i}">${L(`تعديل`, `Edit`)}</button></td></tr>`).join("")}</tbody></table></div>` : `<p class="hint">${L(`لا يوجد اشتراك مسجل.`, `No subscriptions on record.`)}</p>`}
     <div class="bar" style="margin-top:14px"><h4 style="margin:0;margin-inline-end:auto">${L(`المنتجات والطلبات`, `Products and orders`)}</h4><button type="button" class="btn quiet" id="addProd">${L(`＋ إضافة منتج`, `＋ Add product`)}</button></div>
-    ${orders.length ? `<div class="list scroll"><table><thead><tr><th>${L(`الطلب`, `Order`)}</th><th>${L(`المنتج أو الخدمة`, `Product or service`)}</th><th>${L(`التاريخ`, `Date`)}</th><th>${L(`الحالة`, `Status`)}</th><th>${L(`المبلغ`, `Amount`)}</th></tr></thead><tbody>${orders.map((v) => `<tr><td class="num">#${v.no}</td><td>${esc(svcQ(v))}</td><td class="num">${esc(v.date || String(v.created || "").slice(0, 10))}</td><td>${esc(STATUS[v.status] || v.status)}</td><td class="num">${v.subscriptionId ? L("من الاشتراك", "From subscription") : `${v.price} ${L(`ر.س`, `SAR`)}${v.paid ? L(" · مدفوع", " · paid") : L(" · غير مدفوع", " · unpaid")}`}</td></tr>`).join("")}</tbody></table></div>` : `<p class="hint">${L(`لا توجد طلبات مسجلة.`, `No orders on record.`)}</p>`}`;
+    ${orders.length ? `<div class="list scroll"><table><thead><tr><th>${L(`الطلب`, `Order`)}</th><th>${L(`المنتج أو الخدمة`, `Product or service`)}</th><th>${L(`التاريخ`, `Date`)}</th><th>${L(`الحالة`, `Status`)}</th><th>${L(`المبلغ`, `Amount`)}</th></tr></thead><tbody>${orders.map((v) => `<tr><td class="num">#${v.no}</td><td>${esc(svcQ(v))}</td><td class="num">${esc(v.date || String(v.created || "").slice(0, 10))}</td><td>${esc(stLabel(v))}</td><td class="num">${v.subscriptionId ? L("من الاشتراك", "From subscription") : `${v.price} ${L(`ر.س`, `SAR`)}${v.paid ? L(" · مدفوع", " · paid") : L(" · غير مدفوع", " · unpaid")}`}</td></tr>`).join("")}</tbody></table></div>` : `<p class="hint">${L(`لا توجد طلبات مسجلة.`, `No orders on record.`)}</p>`}`;
   if ((r.reports || []).length) box.insertAdjacentHTML("beforeend", `<div class="bar" style="margin-top:14px"><h4 style="margin:0;margin-inline-end:auto">${L(`التقارير (`, `Reports (`)}${r.reports.length})</h4></div>${repTable(r.reports, false)}`);
   if (full.note) box.insertAdjacentHTML("afterbegin", `<p class="hint" style="margin:6px 0 0"><b>${L(`ملاحظة:`, `Note:`)}</b> ${esc(full.note)}</p>`);
   const old = (Array.isArray(full.purchases) ? full.purchases : []).slice().reverse();
@@ -1316,18 +1331,17 @@ function prodForm(c) {
     <label>${L(`الحالة`, `Status`)}<select name="status"><option value="done">${L(`تم التنفيذ أو التسليم`, `Carried out or delivered`)}</option><option value="new">${L(`يحتاج تحديد موعد`, `Needs an appointment`)}</option></select></label>
     <label>${L(`رقم الطلب في سلة`, `Salla order number`)}<input name="order_no" class="num"></label>
     <label class="check full"><input type="checkbox" name="paid" checked>${L(`مدفوع`, `Paid`)}</label>
-    <label class="full">${L(`ملاحظات`, `Notes`)}<textarea name="notes"></textarea></label>
-    <p class="hint full" id="planHint" hidden>${L(`هذا المنتج اشتراك: سجّله هنا للتاريخ، وأضفه أيضاً من «إضافة اشتراك» عشان ينحسب للعميل رصيد زيارات.`, `This product is a subscription: record it here for the history, and also add it via “Add subscription” so that the customer receives a visit balance.`)}</p>`,
+    <label class="full">${L(`ملاحظات`, `Notes`)}<textarea name="notes"></textarea></label>`,
     `<button class="btn" value="save">${L(`حفظ`, `Save`)}</button><button class="btn quiet" value="back">${L(`رجوع للعميل`, `Back to customer`)}</button>`, async (f, which) => {
       if (which === "back") { setTimeout(back); return; }
       const p = list.find((x) => x.id === f.pid);
       if (!p) return { ok: false, error: L("اختر المنتج", "Please select a product") };
       const r = await api("visits.save", { visit: { customer: c.name || "عميل", phone: c.phone, district: c.district, nationalAddress: c.national_address, map: c.map_url, sectionId: p.section_id, productId: p.id, service: p.name_ar, qty: f.qty,
-        date: f.status === "done" ? f.date : "", price: f.price, paid: !!f.paid, status: f.status, orderNo: f.order_no, notes: f.status === "done" ? f.notes : [f.notes, `تاريخ الشراء ${f.date}`].filter(Boolean).join(" · ") } });
-      if (r.ok) { toast(L("تمت الإضافة لسجل العميل", "Added to the customer's record")); setTimeout(back); }
+        date: f.status === "done" ? f.date : "", price: f.price, paid: !!f.paid, status: p.grants_plan ? "awaiting_payment" : f.status, orderNo: f.order_no, notes: f.status === "done" ? f.notes : [f.notes, `تاريخ الشراء ${f.date}`].filter(Boolean).join(" · ") } });
+      if (r.ok) { if (r.warn) alert(r.warn); else toast(L("تمت الإضافة لسجل العميل", "Added to the customer's record")); setTimeout(back); }
       return r;
     });
-  const f = $("form", d), sync = () => { const p = list.find((x) => x.id === f.pid.value); f.price.value = p ? Math.round(Number(p.price) * Math.max(1, Math.round(Number(f.qty.value)) || 1) * 100) / 100 : ""; $("#planHint", d).hidden = !p?.grants_plan; };
+  const f = $("form", d), sync = () => { const p = list.find((x) => x.id === f.pid.value); f.price.value = p ? Math.round(Number(p.price) * Math.max(1, Math.round(Number(f.qty.value)) || 1) * 100) / 100 : ""; f.status.closest("label").hidden = !!p?.grants_plan; };
   f.pid.onchange = sync; f.qty.oninput = sync; sync();
 }
 const HEAD = { name: ["الاسم", "اسم العميل", "name"], phone: ["الجوال", "رقم الجوال", "الرقم", "phone", "mobile"], plan: ["نوع الاشتراك", "الاشتراك", "الباقة", "plan"], starts_on: ["تاريخ البداية", "تاريخ الاشتراك", "البداية", "start", "start date"], ends_on: ["تاريخ النهاية", "النهاية", "end", "end date"], visits_total: ["عدد الزيارات", "الإجمالي", "total", "total visits"], visits_used: ["الزيارات المستخدمة", "المستخدم", "used", "visits used"], order_no: ["رقم الطلب", "order", "order number"], last_visit_on: ["آخر زيارة", "تاريخ آخر زيارة", "اخر زيارة", "last visit"] };
