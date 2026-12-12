@@ -581,13 +581,14 @@ const addDays = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 86400000).
 async function viewCal() {
   const v = $("#view");
   const secs = S.sections.filter((s) => s.active && s.has_slots);
-  if (!secs.find((s) => s.id === S.calSec)) S.calSec = secs[0]?.id || "";
+  const all = S.calSec === "all";
+  if (!all && !secs.find((s) => s.id === S.calSec)) S.calSec = secs[0]?.id || "";
   if (!S.calFrom) S.calFrom = today();
-  const sec = secOf(S.calSec);
+  const sec = all ? null : secOf(S.calSec);
   const from = S.calFrom, to = addDays(from, 6);
-  v.innerHTML = `<div class="bar"><h2>${L(`الحجز والتقويم`, `Bookings and calendar`)}</h2><div class="chips"><button class="chip" id="editT" aria-pressed="${!!S.calEdit}">${L(`تعديل المواعيد`, `Edit times`)}</button>${S.calEdit ? `<button class="chip" id="weekly">${L(`الأوقات الأسبوعية`, `Weekly times`)}</button>` : ""}</div><button class="btn" id="add">${L(`حجز جديد`, `New booking`)}</button></div>
-    ${S.calEdit ? `<p class="calhint">${L(`اضغط أي موعد متاح لتغيير وقته أو إخفائه في ذاك اليوم، واضغط الموعد المخفي لإظهاره. «إضافة موعد» تضيف وقتاً ليوم واحد. الأوقات الدائمة لكل يوم تتعدل من «الأوقات الأسبوعية». أي تعديل يوصل للعميل في الواتساب مباشرة.`, `Tap an available time to change it or hide it on that day, and tap a hidden time to show it again. “Add time” adds a time for a single day. The regular times for each day are changed under “Weekly times”. Any change reaches customers on WhatsApp immediately.`)}</p>` : ""}
-    <div class="chips" style="margin-bottom:12px">${secs.map((s) => `<button class="chip" data-sec="${s.id}" aria-pressed="${s.id === S.calSec}">${esc((s.emoji || "") + " " + secName(s))}</button>`).join("")}</div>
+  v.innerHTML = `<div class="bar"><h2>${L(`الحجز والتقويم`, `Bookings and calendar`)}</h2>${all ? "" : `<div class="chips"><button class="chip" id="editT" aria-pressed="${!!S.calEdit}">${L(`تعديل المواعيد`, `Edit times`)}</button>${S.calEdit ? `<button class="chip" id="weekly">${L(`الأوقات الأسبوعية`, `Weekly times`)}</button>` : ""}</div><button class="btn" id="add">${L(`حجز جديد`, `New booking`)}</button>`}</div>
+    ${S.calEdit && !all ? `<p class="calhint">${L(`اضغط أي موعد متاح لتغيير وقته أو إخفائه في ذاك اليوم، واضغط الموعد المخفي لإظهاره. «إضافة موعد» تضيف وقتاً ليوم واحد. الأوقات الدائمة لكل يوم تتعدل من «الأوقات الأسبوعية». أي تعديل يوصل للعميل في الواتساب مباشرة.`, `Tap an available time to change it or hide it on that day, and tap a hidden time to show it again. “Add time” adds a time for a single day. The regular times for each day are changed under “Weekly times”. Any change reaches customers on WhatsApp immediately.`)}</p>` : ""}
+    <div class="chips" style="margin-bottom:12px"><button class="chip" data-sec="all" aria-pressed="${all}">${L(`الكل`, `All`)}</button>${secs.map((s) => `<button class="chip" data-sec="${s.id}" aria-pressed="${s.id === S.calSec}">${esc((s.emoji || "") + " " + secName(s))}</button>`).join("")}</div>
     <div class="week"><button class="btn quiet" data-go="-7" ${from <= today() ? "disabled" : ""}>${L(`السابق`, `Previous`)}</button><b>${esc(dayLabel(from))} ${L(`إلى`, `to`)} ${esc(dayLabel(to))}</b><button class="btn quiet" data-go="7">${L(`التالي`, `Next`)}</button></div>
     <div id="cal"><div class="empty">${L(`جاري التحميل…`, `Loading…`)}</div></div>`;
   v.onclick = (e) => {
@@ -608,6 +609,21 @@ async function viewCal() {
     const ad = e.target.closest("[data-addt]");
     if (ad) return addSlot(ad.dataset.addt);
   };
+  // «الكل»: every section's bookings of the week, for viewing only (no free times, no booking from here)
+  if (all) {
+    const r = await api("visits.list", { from, to });
+    if (!r.ok) return ($("#cal").innerHTML = `<div class="empty">${esc(r.error)}</div>`);
+    S.visits = r.visits;
+    const live = r.visits.filter((x) => x.status !== "cancelled" && x.date && x.kind !== "purchase");
+    let html = "";
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(from, i);
+      const dayV = live.filter((x) => x.date === d).sort((a, b) => String(a.time || "99").localeCompare(String(b.time || "99")));
+      html += `<div class="cday ${dayV.length ? "" : "closed"}"><h4>${esc(dayLabel(d))}<small>${dayV.length ? `${dayV.length} ${L(`مواعيد`, `bookings`)}` : L(`ما فيه مواعيد`, `No bookings`)}</small></h4>
+        ${dayV.length ? `<div class="cgrid">${dayV.map((v) => { const s = secOf(v.sectionId); return `<button class="slot" data-visit="${v.id}"><b class="t">${time12(v.time)}</b><span style="font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc((s?.emoji ? s.emoji + " " : "") + v.customer)}</span><span>${pillOf(v)}</span></button>`; }).join("")}</div>` : ""}</div>`;
+    }
+    return ($("#cal").innerHTML = html);
+  }
   if (!sec) return ($("#cal").innerHTML = `<div class="list"><div class="empty"><b>${L(`لا يوجد قسم له مواعيد`, `No section has appointment times`)}</b>${L(`فعّل المواعيد لقسم واحد على الأقل.`, `Enable appointment times for at least one section.`)}<br><button class="btn ghost" id="toSec" style="margin-top:10px">${L(`فتح الأقسام والمواعيد`, `Open sections and schedules`)}</button></div></div>`);
   const [r, c] = await batch([{ op: "visits.list", from, to }, { op: "cal.slots", sectionId: sec.id, from, to }]);
   if (!r.ok || !c.ok) return ($("#cal").innerHTML = `<div class="empty">${esc(r.error || c.error)}</div>`);
