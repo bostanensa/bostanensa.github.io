@@ -176,6 +176,8 @@ label textarea{min-height:72px;resize:vertical}
 .kpi b{display:block;font-size:22px;font-weight:600;line-height:1.35}
 .kpi span{color:var(--muted);font-size:13.5px}
 .kpi small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.rcards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.rcards .card{height:100%;box-sizing:border-box}
 .two{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:0 18px;align-items:start}
 @media (max-width:900px){.two{grid-template-columns:1fr}}
 .wrow{display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
@@ -350,7 +352,8 @@ try {
 async function api(op, args = {}) {
   let r;
   try {
-    r = await fetch(API, { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + token }, body: JSON.stringify({ op, ...args }) });
+    // the appointment reminder's panel has its own small function, with the same sign-in
+    r = await fetch(op.startsWith("remind.") ? API.replace(/\/api$/, "/remindpanel") : API, { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + token }, body: JSON.stringify({ op, ...args }) });
   } catch { return { ok: false, error: errEn("تعذر الاتصال. تحقق من الإنترنت وحاول مرة ثانية.") }; }
   if (r.status === 401) { gate(true); return { ok: false, error: errEn("انتهت الجلسة") }; }
   const out = await r.json().catch(() => ({ ok: false, error: L("رد غير مفهوم من الخادم", "The server returned an unexpected response") }));
@@ -517,6 +520,7 @@ async function viewToday() {
   v.onclick = (e) => {
     if (e.target.id === "refresh") return viewToday();
     if (e.target.closest("#rbOpen")) return rebookDlg();
+    if (e.target.closest("#rmOpen")) return remindDlg();
     if (e.target.closest("#raCard")) return reportAutoDlg();
     const r = e.target.closest("[data-visit]");
     if (r) return viewVisit(S.visits.find((x) => x.id === r.dataset.visit));
@@ -541,7 +545,7 @@ async function viewToday() {
       ${VISIT_GROUPS.map((g) => kpi(inGroup(live, g), `${g.icon} ${esc(g.name)} ${L(`اليوم`, `today`)}`, `${L(`خلال 7 أيام:`, `Next 7 days:`)} ${inGroup(week, g)}`)).join("")}
       <div class="kpi" id="raCard" role="button" tabindex="0" style="cursor:pointer"><b>…</b><span>${L(`📄 التقرير التلقائي`, `📄 Automatic report`)}</span></div>
     </div>
-    <div id="rbCard"></div>
+    <div class="rcards"><div id="rbCard"></div><div id="rmCard"></div></div>
     ${wait.length ? `<p class="notice">⚠ ${L(`${wait.length === 1 ? "طلب واحد" : wait.length + " طلبات"} بانتظار التأكيد. افتح الطلب وأكّد الدفع أو الاشتراك.`, `${wait.length === 1 ? "One order is" : wait.length + " orders are"} awaiting confirmation. Open the order and confirm the payment or the subscription.`)}</p><div class="list" style="margin-bottom:14px">${wait.map((x) => rowVisit(x).replace('<span class="t">', `<span class="t">${x.date && x.date !== today() ? esc(dayLabel(x.date).split(L("، ", ", ")).pop()) + "<br>" : ""}`)).join("")}</div>` : ""}
     <div class="two">
       <div><div class="day">${L(`زيارات اليوم (`, `Today's visits (`)}${vs.length})</div>
@@ -550,7 +554,40 @@ async function viewToday() {
         <div class="list">${days.map((x, i) => `<div class="wrow${x.list.length ? "" : " none"}"><span>${esc(dayLabel(x.d))}${i === 0 && !dayLabel(x.d).startsWith(L("بكرة", "Tomorrow")) ? L(" (بكرة)", " (tomorrow)") : ""}</span><b class="num">${x.list.length}</b>${x.list.length ? `<small>${esc(parts(x.list))}</small>` : ""}</div>`).join("")}</div></div>
     </div>`;
   rebookCard();
+  remindCard();
   reportCard();
+}
+// the appointment reminder the day before, at a glance next to the booking reminder: on or off, its time, and the last send
+async function remindCard() {
+  const r = await api("remind.get");
+  const box = $("#rmCard");
+  if (!box || !r.ok) return;
+  const n = (v, t) => `<span><b class="num">${v}</b> ${t}</span>`, l = r.last || {};
+  box.innerHTML = `<div class="card" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin:0">
+    <b>${L(`📅 تذكير الموعد`, `📅 Appointment reminder`)}</b><span class="pill ${r.enabled ? "" : "off"}">${r.enabled ? L("شغال", "On") : L("موقوف", "Off")}</span><span class="num">${time12(r.time)}</span>
+    ${n(l.sent || 0, L("انرسل", "sent"))}${n(l.ok || 0, L("ضغطوا تمام", "tapped OK"))}${n(l.replied || 0, L("انفتحت النافذة", "window opened"))}
+    <button class="btn ghost" id="rmOpen" style="margin-inline-start:auto">${L(`فتح`, `Open`)}</button></div>`;
+}
+async function remindDlg() {
+  const r0 = await api("remind.get");
+  if (!r0.ok) return alert(r0.error || L("تعذر التحميل", "Unable to load"));
+  const times = [];
+  for (let h = 16; h <= 22; h++) for (const m of ["00", "30"]) times.push(`${h}:${m}`);
+  const when = (iso) => { const t = new Date(Date.parse(iso) + 3 * 3600000).toISOString(); return `${dayLabel(t.slice(0, 10))} · ${time12(t.slice(11, 16))}`; };
+  const yes = (v, t) => v ? `<span class="pill">${t}</span>` : `<span class="pill off">${L("لا", "No")}</span>`;
+  const table = (head, rows) => rows.length ? `<div class="scroll"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>` : `<div class="meta">${L(`لا يوجد.`, `None.`)}</div>`;
+  openDlg(L("تذكير الموعد", "Appointment reminder"), `
+    <label class="check full"><input type="checkbox" name="enabled" ${r0.enabled ? "checked" : ""}>${L(`تذكير العميل بموعده قبل يوم`, `Remind customers of their visit the day before`)}</label>
+    <label>${L(`وقت الإرسال`, `Time of sending`)}<select name="time">${times.map((t) => `<option value="${t}" ${t === r0.time ? "selected" : ""}>${time12(t)}</option>`).join("")}</select></label>
+    <div class="full"><h4 style="margin:6px 0">${L(`زيارات بكرة (`, `Tomorrow's visits (`)}<span class="num">${r0.next.length}</span>)</h4>
+    ${table([L("الطلب", "Order"), L("العميل", "Customer"), L("الموعد", "Time"), L("التذكير", "Reminder")], r0.next.map((x) => `<tr><td class="num">#${x.no}</td><td>${esc(x.customer || "—")}</td><td class="num">${time12(x.time)}</td><td>${x.reminded ? `<span class="pill">${L("انرسل", "Sent")}</span>` : x.phone ? `<span class="pill wait">${L("ينتظر", "Waiting")}</span>` : `<span class="pill off">${L("بدون جوال", "No mobile")}</span>`}</td></tr>`))}</div>
+    <div class="full"><h4 style="margin:6px 0">${L(`آخر 7 أيام (`, `Last 7 days (`)}<span class="num">${r0.log.length}</span>)</h4>
+    ${table([L("الطلب", "Order"), L("أُرسل", "Sent"), L("تمام", "OK"), L("النافذة", "Window")], r0.log.map((x) => `<tr><td><span class="num">#${x.no}</span><div class="hint">${esc(x.customer || "")}</div></td><td><span class="num">${esc(when(x.at))}</span>${x.template ? `<div class="hint">${L("بالقالب", "Template")}</div>` : ""}</td><td>${yes(x.ok, L("ضغط", "Tapped"))}</td><td>${yes(x.replied, L("انفتحت", "Opened"))}</td></tr>`))}</div>`,
+    `<button class="btn" value="save">${L(`حفظ`, `Save`)}</button>`, async (f) => {
+      const r = await api("remind.save", { enabled: !!f.enabled, time: f.time });
+      if (r.ok) { toast(f.enabled ? L(`تم الحفظ · التذكير شغال الساعة ${time12(f.time)}`, `Saved · reminder on at ${time12(f.time)}`) : L("تم الحفظ · التذكير موقوف", "Saved · reminder off")); remindCard(); }
+      return r;
+    });
 }
 // the automatic report at a glance in the today figures: on or off, and the reports that went out; a tap opens its window and record
 async function reportCard() {
@@ -570,7 +607,7 @@ async function rebookCard() {
   const week = log.filter((x) => Date.parse(x.sent_at) > Date.now() - 7 * 86400000);
   const late = log.filter((x) => !x.booked && x.status === "sent" && Date.parse(x.sent_at) < cut).length;
   const n = (v, t) => `<span><b class="num">${v}</b> ${t}</span>`;
-  box.innerHTML = `<div class="card" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin:0 0 14px">
+  box.innerHTML = `<div class="card" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin:0">
     <b>${L(`🔔 تذكير الحجز`, `🔔 Booking reminder`)}</b><span class="pill ${st.enabled ? "" : "off"}">${st.enabled ? L("شغال", "On") : L("موقوف", "Off")}</span>
     ${n((r.due || []).length, L("مستحق", "due"))}${n(week.length, L("انرسل هالأسبوع", "sent this week"))}${n(week.filter((x) => x.booked).length, L("حجزوا", "booked"))}${n(late, L("ما حجزوا", "not booked"))}${(r.stopped || []).length ? n(r.stopped.length, L("ما تجاوبوا", "no response")) : ""}
     <button class="btn ghost" id="rbOpen" style="margin-inline-start:auto">${L(`فتح`, `Open`)}</button></div>`;
