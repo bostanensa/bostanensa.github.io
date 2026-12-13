@@ -353,7 +353,7 @@ async function api(op, args = {}) {
   let r;
   try {
     // the appointment reminder's panel has its own small function, with the same sign-in
-    r = await fetch(op.startsWith("remind.") ? API.replace(/\/api$/, "/remindpanel") : API, { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + token }, body: JSON.stringify({ op, ...args }) });
+    r = await fetch(op.startsWith("remind.") || op === "visits.comms" ? API.replace(/\/api$/, "/remindpanel") : API, { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + token }, body: JSON.stringify({ op, ...args }) });
   } catch { return { ok: false, error: errEn("تعذر الاتصال. تحقق من الإنترنت وحاول مرة ثانية.") }; }
   if (r.status === 401) { gate(true); return { ok: false, error: errEn("انتهت الجلسة") }; }
   const out = await r.json().catch(() => ({ ok: false, error: L("رد غير مفهوم من الخادم", "The server returned an unexpected response") }));
@@ -863,14 +863,36 @@ function viewVisit(x) {
       }
     }
     const at = (iso) => { const t = new Date(Date.parse(iso) + 3 * 3600000).toISOString(); return `${dayLabel(t.slice(0, 10))} · ${time12(t.slice(11, 16))}`; };
-    // the order's history: its steps, then each sending of the report in time order (the report closes the order's cycle)
+    // the order's history in time order: its steps, what the platform said to the customer on WhatsApp, and each sending of the report
+    // (the report closes the order's cycle). The team's on-the-way / arrived / done notices to the customer go on their own step's line.
+    let reps = r.reports, comms = null;
+    const DL = (m) => m.status === "failed" ? L("⚠️ ما وصلت", "⚠️ Not delivered") : m.status === "read" ? L("انقرأت", "Read") : m.status === "delivered" ? L("وصلت", "Delivered") : L("انرسلت", "Sent");
+    const CL = { remind: L("📅 تذكير الموعد", "📅 Appointment reminder"), confirm: L("✉️ تأكيد الحجز للعميل", "✉️ Booking confirmation"), pay: L("💳 رسالة الدفع للعميل", "💳 Payment message"), moved: L("🔁 الموعد الجديد للعميل", "🔁 New time to the customer"), cancelled: L("✖️ رسالة الإلغاء للعميل", "✖️ Cancellation message"), onway: L("✉️ إشعار «في الطريق»", "✉️ “On the way” notice"), arrived: L("✉️ إشعار «وصل الفريق»", "✉️ “Arrived” notice"), done: L("✉️ إشعار «انتهت الزيارة»", "✉️ “Visit done” notice") };
+    const line = (t, title, hint) => ({ at: t, html: `<li><b>${esc(title)}</b><span class="num">${esc(at(t))}</span>${hint ? `<span class="hint" style="grid-column:1 / -1">${hint}</span>` : ""}</li>` });
     function steps(reports) {
-      const rows = [...r.steps.map((st) => ({ at: st.at, html: `<li><b>${esc(x.kind === "purchase" && st.s === "done" ? stLabel(x) : STEP[st.s] || st.s)}</b><span class="num">${esc(at(st.at))}</span>${st.by || st.eta ? `<span class="hint" style="grid-column:1 / -1">${esc([BY[st.by] || st.by, st.eta ? L(`الوصول خلال ${st.eta} دقيقة`, `Arrival in ${st.eta} min`) : ""].filter(Boolean).join(" · "))}</span>` : ""}</li>` })),
-        ...(reports || []).map((g) => ({ at: g.at, html: `<li><b>${g.status === "sent" ? L("📤 انرسل التقرير", "📤 Report sent") : L("⚠️ ما انرسل التقرير", "⚠️ Report not sent")}</b><span class="num">${esc(at(g.at))}</span><span class="hint" style="grid-column:1 / -1">${esc([g.mode === "auto" ? L("تلقائي", "Automatic") : L("يدوي", "Manual"), g.channel === "template" ? L("قالب", "Template") : "", g.status === "sent" ? "" : REP_WHY()[g.reason] || ""].filter(Boolean).join(" · "))}${g.status === "sent" ? ` <button type="button" class="btn quiet" style="padding:2px 10px;margin-inline-start:6px" data-rfile="${esc(g.id)}">${L(`تنزيل`, `Download`)}</button>` : ""}</span></li>` }))]
-        .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+      if (reports) reps = reports;
+      const used = new Set();
+      // a notice of the same kind as a step, sent closest after it, goes on the step's line
+      const notice = (st) => {
+        if (!comms || !["onway", "arrived", "done"].includes(st.s)) return "";
+        const i = comms.msgs.findIndex((m, k) => !used.has(k) && m.k === st.s && Date.parse(m.at) >= Date.parse(st.at) - 10 * 60000);
+        if (i < 0) return "";
+        used.add(i);
+        const m = comms.msgs[i];
+        return `✉️ ${L("للعميل:", "Customer:")} ${esc(DL(m))}${m.err ? ` · ${esc(m.err)}` : ""}`;
+      };
+      const rows = [...r.steps.map((st) => { const n = notice(st), extra = [BY[st.by] || st.by, st.eta ? L(`الوصول خلال ${st.eta} دقيقة`, `Arrival in ${st.eta} min`) : ""].filter(Boolean).map(esc); if (n) extra.push(n); return { at: st.at, html: `<li><b>${esc(x.kind === "purchase" && st.s === "done" ? stLabel(x) : STEP[st.s] || st.s)}</b><span class="num">${esc(at(st.at))}</span>${extra.length ? `<span class="hint" style="grid-column:1 / -1">${extra.join(" · ")}</span>` : ""}</li>` }; }),
+        ...(reps || []).map((g) => ({ at: g.at, html: `<li><b>${g.status === "sent" ? L("📤 انرسل التقرير", "📤 Report sent") : L("⚠️ ما انرسل التقرير", "⚠️ Report not sent")}</b><span class="num">${esc(at(g.at))}</span><span class="hint" style="grid-column:1 / -1">${esc([g.mode === "auto" ? L("تلقائي", "Automatic") : L("يدوي", "Manual"), g.channel === "template" ? L("قالب", "Template") : "", g.status === "sent" ? "" : REP_WHY()[g.reason] || ""].filter(Boolean).join(" · "))}${g.status === "sent" ? ` <button type="button" class="btn quiet" style="padding:2px 10px;margin-inline-start:6px" data-rfile="${esc(g.id)}">${L(`تنزيل`, `Download`)}</button>` : ""}</span></li>` }))];
+      if (comms) {
+        comms.msgs.forEach((m, k) => { if (!used.has(k)) rows.push(line(m.at, CL[m.k] || m.k, esc([m.tpl ? L("بالقالب", "Template") : "", DL(m), m.err].filter(Boolean).join(" · ")))); });
+        (comms.okTaps || []).forEach((t) => rows.push(line(t, L("👍 العميل ضغط «تمام»", "👍 Customer tapped “OK”"), "")));
+        if (comms.rebook) rows.push(line(comms.rebook.at, L("🔔 تذكير الحجز", "🔔 Booking reminder"), esc(comms.rebook.status === "sent" ? L("وصل العميل قبل ما يحجز", "Reached the customer before booking") : comms.rebook.status)));
+      }
+      rows.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
       $("#vSteps", d).innerHTML = rows.length ? rows.map((o) => o.html).join("") : `<li class="hint">—</li>`;
     }
     steps(r.reports);
+    api("visits.comms", { id: x.id }).then((c) => { if (c.ok && d.open && $("#vSteps", d)) { comms = c; steps(); } });
   });
 }
 function editVisit(x, preset) {
