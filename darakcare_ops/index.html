@@ -573,7 +573,7 @@ async function remindCard() {
   if (!box || !r.ok) return;
   const l = r.last || {};
   box.innerHTML = remCard("rmOpen", L(`📅 تذكير الموعد`, `📅 Appointment reminder`), r.enabled, [l.sent || 0, L("انرسل", "Sent")], [l.ok || 0, L("ضغطوا تمام", "Tapped OK")],
-    `${L("الساعة", "At")} <span class="num">${time12(r.time)}</span> · ${L("انفتحت النافذة:", "Window opened:")} <span class="num">${l.replied || 0}</span>`);
+    `${L("الساعة", "At")} ${time12(r.time)} · ${L("انفتحت النافذة:", "Window opened:")} <span class="num">${l.replied || 0}</span>`);
 }
 async function remindDlg() {
   const r0 = await api("remind.get");
