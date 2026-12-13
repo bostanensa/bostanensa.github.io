@@ -564,7 +564,7 @@ async function viewToday() {
 // a reminder's card on the today page: title and on / off, two figures, a line of detail; a tap anywhere opens its window
 const remCard = (id, title, on, a, b, more) => `<div class="kpi" id="${id}" role="button" tabindex="0">
     <div class="rch"><span>${title}</span><span class="pill ${on ? "" : "off"}">${on ? L("شغال", "On") : L("موقوف", "Off")}</span></div>
-    <div class="rcn"><div><b class="num">${a[0]}</b><small>${a[1]}</small></div><div><b class="num">${b[0]}</b><small>${b[1]}</small></div></div>
+    <div class="rcn"><div><b>${a[0]}</b><small>${a[1]}</small></div><div><b>${b[0]}</b><small>${b[1]}</small></div></div>
     <small>${more}</small></div>`;
 // the appointment reminder the day before, at a glance next to the booking reminder: on or off, its time, and the last send
 async function remindCard() {
