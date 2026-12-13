@@ -574,13 +574,23 @@ const remCard = (id, title, on, a, b, more) => `<div class="kpi" id="${id}" role
     <div class="rcn"><div><b>${a[0]}</b><small>${a[1]}</small></div><div><b>${b[0]}</b><small>${b[1]}</small></div></div>
     <small>${more}</small></div>`;
 // the appointment reminder the day before, at a glance next to the booking reminder: on or off, its time, and the last send
+// shows the last figures seen on this device straight away (or a frame with … the first time), then the fresh ones when they arrive
 async function remindCard() {
+  const draw = (r) => {
+    const box = $("#rmCard");
+    if (!box) return;
+    const l = r.last || {};
+    box.innerHTML = remCard("rmOpen", L(`📅 تذكير الموعد`, `📅 Appointment reminder`), r.enabled, [l.sent ?? "…", L("انرسل", "Sent")], [l.ok ?? "…", L("ضغطوا تمام", "Tapped OK")],
+      `${L("الساعة", "At")} ${r.time ? time12(r.time) : "…"} · ${L("انفتحت النافذة:", "Window opened:")} <span class="num">${l.replied ?? "…"}</span>`);
+  };
+  let seen = null;
+  try { seen = JSON.parse(localStorage.getItem("darak_rmcard") || "null"); } catch (_) {}
+  draw(seen || { enabled: true, last: {} });
   const r = await api("remind.get");
-  const box = $("#rmCard");
-  if (!box || !r.ok) return;
-  const l = r.last || {};
-  box.innerHTML = remCard("rmOpen", L(`📅 تذكير الموعد`, `📅 Appointment reminder`), r.enabled, [l.sent || 0, L("انرسل", "Sent")], [l.ok || 0, L("ضغطوا تمام", "Tapped OK")],
-    `${L("الساعة", "At")} ${time12(r.time)} · ${L("انفتحت النافذة:", "Window opened:")} <span class="num">${l.replied || 0}</span>`);
+  if (!r.ok) return;
+  const card = { enabled: r.enabled, time: r.time, last: { sent: (r.last || {}).sent || 0, ok: (r.last || {}).ok || 0, replied: (r.last || {}).replied || 0 } };
+  try { localStorage.setItem("darak_rmcard", JSON.stringify(card)); } catch (_) {}
+  draw(card);
 }
 async function remindDlg() {
   const r0 = await api("remind.get");
