@@ -178,6 +178,8 @@ label textarea{min-height:72px;resize:vertical}
 .kpi small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
 .rcards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 14px}
 .rcards>div{display:flex}
+.vsec>summary{cursor:pointer;font-weight:600;font-size:14.5px;color:var(--muted);padding:6px 0;list-style-position:inside}
+.vsec[open]>summary{margin-bottom:6px}
 .rrow{display:block;padding:8px 2px;border-bottom:1px solid var(--line)}
 .rrow[data-cphone]{cursor:pointer}
 .rrow .hint{display:block;margin-top:2px}
@@ -779,8 +781,8 @@ function viewVisit(x) {
   const place = [x.nationalAddress, x.district].map((t) => String(t || "").trim()).filter((t, i, a) => t && a.indexOf(t) === i).map(esc).join(" · ");
   const body = `
     <div class="full">${pillOf(x)} ${pay}</div>
-    <div class="full card" id="vNote" style="margin:0" ${x.crewNote || x.photos ? "" : "hidden"}><div class="meta">${L("من الفريق", "From the team")}</div><div id="vNoteText">${esc(x.crewNote || "").replace(/\n/g, "<br>")}</div><div class="pics" id="vPics"></div><div id="vReport" hidden><div class="bar" style="margin:10px 0 0;gap:8px"><button type="button" class="btn quiet" id="rPrev" title="${L(`معاينة التقرير`, `Preview report`)}" aria-label="${L(`معاينة التقرير`, `Preview report`)}">👁️</button>${otherBrand(x.brandId) ? "" : `<button type="button" class="btn" id="rSend" title="${L(`اعتماد وإرسال للعميل`, `Approve and send to customer`)}" aria-label="${L(`اعتماد وإرسال للعميل`, `Approve and send to customer`)}">📤</button>`}<button type="button" class="btn quiet" id="rAdd" title="${L(`إضافة صور`, `Add photos`)}" aria-label="${L(`إضافة صور`, `Add photos`)}">➕</button><input type="file" id="rFile" accept="image/*" multiple hidden></div></div></div>
-    <dl class="kv full">
+    <div class="full card" id="vNote" style="margin:0" ${x.crewNote || x.photos ? "" : "hidden"}><details class="vsec" data-vsec="rep" open><summary>${L("📷 الصور والتقرير", "📷 Photos and report")}</summary><div id="vNoteText">${esc(x.crewNote || "").replace(/\n/g, "<br>")}</div><div class="pics" id="vPics"></div><div id="vReport" hidden><div class="bar" style="margin:10px 0 0;gap:8px"><button type="button" class="btn quiet" id="rPrev" title="${L(`معاينة التقرير`, `Preview report`)}" aria-label="${L(`معاينة التقرير`, `Preview report`)}">👁️</button>${otherBrand(x.brandId) ? "" : `<button type="button" class="btn" id="rSend" title="${L(`اعتماد وإرسال للعميل`, `Approve and send to customer`)}" aria-label="${L(`اعتماد وإرسال للعميل`, `Approve and send to customer`)}">📤</button>`}<button type="button" class="btn quiet" id="rAdd" title="${L(`إضافة صور`, `Add photos`)}" aria-label="${L(`إضافة صور`, `Add photos`)}">➕</button><input type="file" id="rFile" accept="image/*" multiple hidden></div></div></details></div>
+    <details class="vsec full" data-vsec="info"><summary>${L("👤 معلومات الطلب", "👤 Order details")}</summary><dl class="kv">
       ${row(L("العميل", "Customer"), `${esc(x.customer || "")}${x.phone ? ` · <a class="num" href="tel:${esc(localPhone(x.phone))}">${esc(localPhone(x.phone))}</a>` : ""}`)}
       ${row(L("الخدمة", "Service"), esc([s ? (s.emoji || "") + " " + secName(s) : "", svcQ(x)].filter(Boolean).join(" · ")))}
       ${x.kind === "purchase" ? `<dt>${L("الاشتراك", "Subscription")}</dt><dd id="vPlan">—</dd>` : `${row(L("الموعد", "Time"), x.date ? esc(`${dayLabel(x.date)}${x.time ? " · " + time12(x.time) : ""}`) : L("بدون موعد", "Not scheduled"))}
@@ -790,8 +792,8 @@ function viewVisit(x) {
       ${row(L("رقم الطلب في سلة", "Salla order number"), x.orderNo ? `<span class="num">${esc(x.orderNo)}</span>` : "")}
       ${row(L("ملاحظات العميل", "Customer notes"), esc(x.notes || "").replace(/\n/g, "<br>"))}
       ${row(L("ملاحظات للفريق", "Notes for the team"), esc(x.siteNotes || "").replace(/\n/g, "<br>"))}
-    </dl>
-    <div class="full"><div class="meta" style="color:var(--muted);font-size:14px;margin-bottom:4px">${L("سجل الطلب", "Order history")}</div><ul class="steps" id="vSteps"><li class="hint">${L(`جاري التحميل…`, `Loading…`)}</li></ul></div>`;
+    </dl></details>
+    <details class="vsec full" data-vsec="log" open><summary>${L("🕘 سجل الطلب", "🕘 Order history")}</summary><ul class="steps" id="vSteps"><li class="hint">${L(`جاري التحميل…`, `Loading…`)}</li></ul></details>`;
   const open = !["done", "cancelled"].includes(x.status);
   const d = openDlg(`${L(`طلب #`, `Order #`)}${x.no}`, body, `<button class="btn" value="edit">${L(`تعديل`, `Edit`)}</button>${x.status === "scheduled" && x.date && x.time && !otherBrand(x.brandId) ? `<button class="btn quiet" value="notify">${L(`إرسال التأكيد للعميل`, `Send confirmation to customer`)}</button>` : ""}${open ? `<button class="btn danger" value="cancel">${L(`إلغاء الطلب`, `Cancel order`)}</button>` : ""}`, async (f, action) => {
     if (action === "edit") { setTimeout(() => editVisit(x), 0); return; }
@@ -806,6 +808,12 @@ function viewVisit(x) {
       if (r.ok) { toast(L("تم إلغاء الطلب", "Order cancelled")); render(); }
       return r;
     }
+  });
+  // the order page's three folding parts keep their open or closed state in this browser
+  d.querySelectorAll("details[data-vsec]").forEach((el) => {
+    const key = "darak_vsec_" + el.dataset.vsec;
+    try { const v = localStorage.getItem(key); if (v != null) el.open = v === "1"; } catch { /* storage off */ }
+    el.addEventListener("toggle", () => { try { localStorage.setItem(key, el.open ? "1" : "0"); } catch { /* storage off */ } });
   });
   api("visits.detail", { id: x.id }).then((r) => {
     if (!r.ok || !d.open || !$("#vSteps", d)) return;
