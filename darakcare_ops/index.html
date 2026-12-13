@@ -178,6 +178,11 @@ label textarea{min-height:72px;resize:vertical}
 .kpi small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
 .rcards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 14px}
 .rcards>div{display:flex}
+.rrow{display:block;padding:8px 2px;border-bottom:1px solid var(--line)}
+.rrow[data-cphone]{cursor:pointer}
+.rrow .hint{display:block;margin-top:2px}
+.rset summary,.rday summary{cursor:pointer;padding:6px 0}
+.rday{border-bottom:1px solid var(--line)}
 .rcards .kpi{flex:1;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:6px}
 .rch{display:flex;align-items:center;justify-content:space-between;gap:6px;font-weight:600;font-size:14px}
 .rcn{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -580,16 +585,20 @@ async function remindDlg() {
   if (!r0.ok) return alert(r0.error || L("تعذر التحميل", "Unable to load"));
   const times = [];
   for (let h = 16; h <= 22; h++) for (const m of ["00", "30"]) times.push(`${h}:${m}`);
-  const when = (iso) => { const t = new Date(Date.parse(iso) + 3 * 3600000).toISOString(); return `${dayLabel(t.slice(0, 10))} · ${time12(t.slice(11, 16))}`; };
-  const yes = (v, t) => v ? `<span class="pill">${t}</span>` : `<span class="pill off">${L("لا", "No")}</span>`;
-  const table = (head, rows) => rows.length ? `<div class="scroll"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>` : `<div class="meta">${L(`لا يوجد.`, `None.`)}</div>`;
+  const byDay = {};
+  for (const x of r0.log) { const k = new Date(Date.parse(x.at) + 3 * 3600000).toISOString().slice(0, 10); (byDay[k] = byDay[k] || []).push(x); }
+  const days = Object.keys(byDay).sort().reverse();
+  const yn = (v, a, b) => v ? `<span class="pill">${a}</span>` : `<span class="pill off">${b}</span>`;
   openDlg(L("تذكير الموعد", "Appointment reminder"), `
-    <label class="check full"><input type="checkbox" name="enabled" ${r0.enabled ? "checked" : ""}>${L(`تذكير العميل بموعده قبل يوم`, `Remind customers of their visit the day before`)}</label>
-    <label>${L(`وقت الإرسال`, `Time of sending`)}<select name="time">${times.map((t) => `<option value="${t}" ${t === r0.time ? "selected" : ""}>${time12(t)}</option>`).join("")}</select></label>
-    <div class="full"><h4 style="margin:6px 0">${L(`زيارات بكرة (`, `Tomorrow's visits (`)}<span class="num">${r0.next.length}</span>)</h4>
-    ${table([L("الطلب", "Order"), L("العميل", "Customer"), L("الموعد", "Time"), L("التذكير", "Reminder")], r0.next.map((x) => `<tr><td class="num">#${x.no}</td><td>${esc(x.customer || "—")}</td><td class="num">${time12(x.time)}</td><td>${x.reminded ? `<span class="pill">${L("انرسل", "Sent")}</span>` : x.phone ? `<span class="pill wait">${L("ينتظر", "Waiting")}</span>` : `<span class="pill off">${L("بدون جوال", "No mobile")}</span>`}</td></tr>`))}</div>
-    <div class="full"><h4 style="margin:6px 0">${L(`آخر 7 أيام (`, `Last 7 days (`)}<span class="num">${r0.log.length}</span>)</h4>
-    ${table([L("الطلب", "Order"), L("أُرسل", "Sent"), L("تمام", "OK"), L("النافذة", "Window")], r0.log.map((x) => `<tr><td><span class="num">#${x.no}</span><div class="hint">${esc(x.customer || "")}</div></td><td><span class="num">${esc(when(x.at))}</span>${x.template ? `<div class="hint">${L("بالقالب", "Template")}</div>` : ""}</td><td>${yes(x.ok, L("ضغط", "Tapped"))}</td><td>${yes(x.replied, L("انفتحت", "Opened"))}</td></tr>`))}</div>`,
+    <div class="full" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px">
+      <label class="check" style="margin:0"><input type="checkbox" name="enabled" ${r0.enabled ? "checked" : ""}>${L(`التذكير شغال`, `Reminder on`)}</label>
+      <label style="display:flex;align-items:center;gap:8px;margin:0">${L(`الساعة`, `At`)}<select name="time" style="width:auto">${times.map((t) => `<option value="${t}" ${t === r0.time ? "selected" : ""}>${time12(t)}</option>`).join("")}</select></label>
+    </div>
+    <div class="full"><h4 style="margin:14px 0 6px">${L(`زيارات بكرة (`, `Tomorrow's visits (`)}<span class="num">${r0.next.length}</span>)</h4>
+    ${r0.next.length ? r0.next.map((x) => `<div class="rrow"><b><span class="num">#${x.no}</span> ${esc(x.customer || "—")}</b><span class="hint">${time12(x.time)} · ${x.reminded ? L("انرسل", "Sent") : x.phone ? L("ينتظر", "Waiting") : L("بدون جوال", "No mobile")}</span></div>`).join("") : `<div class="meta">${L(`لا يوجد.`, `None.`)}</div>`}</div>
+    <div class="full"><h4 style="margin:14px 0 6px">${L(`آخر 7 أيام`, `Last 7 days`)}</h4>
+    ${days.length ? days.map((k) => { const xs = byDay[k]; return `<details class="rday"><summary><b>${esc(dayLabel(k))}</b> <span class="hint">· ${L("انرسل", "Sent")} <span class="num">${xs.length}</span> · ${L("ضغطوا تمام", "Tapped OK")} <span class="num">${xs.filter((x) => x.ok).length}</span></span></summary>
+      ${xs.map((x) => `<div class="rrow"><b><span class="num">#${x.no}</span> ${esc(x.customer || "")}</b><span class="hint">${x.template ? L("بالقالب · ", "Template · ") : ""}${yn(x.ok, L("ضغط تمام", "Tapped OK"), L("ما ضغط", "No tap"))} ${yn(x.replied, L("انفتحت النافذة", "Window opened"), L("ما انفتحت", "Not opened"))}</span></div>`).join("")}</details>`; }).join("") : `<div class="meta">${L(`لا يوجد.`, `None.`)}</div>`}</div>`,
     `<button class="btn" value="save">${L(`حفظ`, `Save`)}</button>`, async (f) => {
       const r = await api("remind.save", { enabled: !!f.enabled, time: f.time });
       if (r.ok) { toast(f.enabled ? L(`تم الحفظ · التذكير شغال الساعة ${time12(f.time)}`, `Saved · reminder on at ${time12(f.time)}`) : L("تم الحفظ · التذكير موقوف", "Saved · reminder off")); remindCard(); }
@@ -1394,6 +1403,26 @@ async function reportAutoDlg() {
       return r;
     });
 }
+// a reminder window's list: the tab's first ten rows with "show all", and a tap on a customer opens their record
+function remList(box, LISTS) {
+  let tab = "due", all = false;
+  const draw = () => {
+    const rows = LISTS[tab] || [];
+    $("#rtList", box).innerHTML = rows.length ? rows.slice(0, all ? rows.length : 10).join("") + (!all && rows.length > 10 ? `<button type="button" class="btn quiet" data-rall style="margin-top:8px">${L(`عرض الكل (<span class="num">${rows.length}</span>)`, `Show all (<span class="num">${rows.length}</span>)`)}</button>` : "") : `<div class="meta">${L(`لا يوجد.`, `None.`)}</div>`;
+  };
+  box.addEventListener("click", async (e) => {
+    const t = e.target.closest("[data-rt]");
+    if (t) { tab = t.dataset.rt; all = false; box.querySelectorAll("[data-rt]").forEach((b) => b.setAttribute("aria-pressed", String(b === t))); return draw(); }
+    if (e.target.closest("[data-rall]")) { all = true; return draw(); }
+    const c = e.target.closest("[data-cphone]");
+    if (c) {
+      const r = await api("customers.page", { q: localPhone(c.dataset.cphone), filter: "all", sort: "", offset: 0, limit: 5 });
+      const cu = (r.customers || []).find((x) => x.phone === c.dataset.cphone);
+      if (cu) editSub(cu); else toast(L("ما لقينا ملف العميل", "Customer record not found"));
+    }
+  });
+  draw();
+}
 async function rebookDlg() {
   const d = openDlg(L("تذكير الحجز", "Booking reminder"), `<div class="full" id="rbBody"><p class="hint">${L(`جاري التحميل…`, `Loading…`)}</p></div>`, `<button class="btn" value="save" disabled id="rbSave">${L(`حفظ الإعدادات`, `Save settings`)}</button>`, async (f) => {
     const r = await api("rebook.save", { settings: { enabled: !!f.enabled, days: f.days, hour: f.hour, follow_days: f.follow_days, second_after: f.second_after } });
@@ -1410,25 +1439,34 @@ async function rebookDlg() {
   const follow = Number(st.follow_days || 5), cut = Date.now() - follow * 86400000;
   const late = log.filter((x) => !x.booked && x.status === "sent" && Date.parse(x.sent_at) < cut);
   const when = (iso) => { const t = new Date(Date.parse(iso) + 3 * 3600000).toISOString(); return `${t.slice(0, 10)} ${time12(t.slice(11, 16))}`; };
-  const who = (x) => `${esc(x.name || L("عميل", "Customer"))}<div class="hint num">${esc(localPhone(x.phone))}</div>`;
   const hours = Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${Number(st.hour ?? 16) === h ? "selected" : ""}>${time12(String(h).padStart(2, "0") + ":00")}</option>`).join("");
-  const table = (head, rows) => rows.length ? `<div class="scroll"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>` : `<div class="meta">${L(`لا يوجد.`, `None.`)}</div>`;
+  const sec2 = Number(st.second_after) > 0 ? L(` · تذكير ثاني بعد <span class="num">${st.second_after}</span> يوم`, ` · second after <span class="num">${st.second_after}</span> days`) : "";
+  const dvOf = (x) => DELIV[x.status === "sent" ? x.delivery || "sent" : x.status] || [x.status, "off"];
+  // each customer as two short lines: the name (a tap opens their record) and what matters about them here
+  const row = (x, line) => `<div class="rrow" data-cphone="${esc(x.phone)}"><b>${esc(x.name || L("عميل", "Customer"))}</b><span class="hint">${line}</span></div>`;
+  const LISTS = {
+    due: due.map((x) => row(x, `${stepTxt(x.step)} · ${L("آخر زيارة", "Last visit")} <span class="num">${esc(x.base)}</span> · ${L(`باقي <span class="num">${x.visits_left}</span> زيارات`, `<span class="num">${x.visits_left}</span> visits left`)}`)),
+    late: [...late.map((x) => row(x, `<span class="pill wait">${L("ما حجز", "Not booked")}</span> ${L("انرسل", "Sent")} <span class="num">${esc(when(x.sent_at))}</span> · ${dvOf(x)[0]}`)),
+      ...stopped.map((x) => row(x, `<span class="pill bad">${L("ما تجاوب", "No response")}</span> ${L("آخر تذكير", "Last reminder")} <span class="num">${esc(x.last_sent || "")}</span> · ${L(`باقي <span class="num">${x.visits_left}</span> زيارات`, `<span class="num">${x.visits_left}</span> visits left`)}`))],
+    sent: log.map((x) => row(x, `<span class="num">${esc(when(x.sent_at))}</span> · ${dvOf(x)[0]} · ${x.booked ? `<span class="pill">${L("حجز", "Booked")}${x.booked_no ? ` #${x.booked_no}` : ""}</span>` : `<span class="pill off">${L("ما حجز", "Not booked")}</span>`}`)),
+  };
   box.innerHTML = `
-    <label class="check"><input type="checkbox" name="enabled" ${st.enabled ? "checked" : ""}>${L(`التذكير شغال (يرسل كل يوم تلقائياً)`, `Reminder on (sent automatically every day)`)}</label>
-    <div class="grid2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0">
+    <label class="check"><input type="checkbox" name="enabled" ${st.enabled ? "checked" : ""}>${L(`التذكير شغال`, `Reminder on`)}</label>
+    <div class="hint" style="margin:4px 0 8px">${L(`يرسل الساعة`, `Sent at`)} ${time12(String(st.hour ?? 16).padStart(2, "0") + ":00")} · ${L(`كل <span class="num">${esc(st.days ?? 25)}</span> يوم`, `every <span class="num">${esc(st.days ?? 25)}</span> days`)}${sec2}</div>
+    <details class="rset"><summary>${L(`⚙️ الإعدادات`, `⚙️ Settings`)}</summary>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0">
       <label>${L(`كل كم يوم (من آخر زيارة أو آخر تذكير)`, `Every how many days (from the last visit or reminder)`)}<input name="days" inputmode="numeric" class="num" value="${esc(st.days ?? 25)}"></label>
       <label>${L(`تذكير ثاني بعد كم يوم من التذكير`, `Second reminder, days after the reminder`)}<input name="second_after" inputmode="numeric" class="num" placeholder="${L(`بدون`, `None`)}" value="${esc(st.second_after ?? "")}"></label>
       <label>${L(`ساعة الإرسال`, `Time of sending`)}<select name="hour">${hours}</select></label>
       <label>${L(`«لم يحجز» بعد كم يوم`, `Days before “not booked”`)}<input name="follow_days" inputmode="numeric" class="num" value="${esc(follow)}"></label>
+    </div></details>
+    <div class="chips" style="margin:12px 0 4px">
+      <button type="button" class="chip" data-rt="due" aria-pressed="true">${L("القادم", "Next")} (<span class="num">${LISTS.due.length}</span>)</button>
+      <button type="button" class="chip" data-rt="late" aria-pressed="false">${L("ما حجزوا", "Not booked")} (<span class="num">${LISTS.late.length}</span>)</button>
+      <button type="button" class="chip" data-rt="sent" aria-pressed="false">${L("المرسلة", "Sent")} (<span class="num">${LISTS.sent.length}</span>)</button>
     </div>
-    <h4 style="margin:14px 0 6px">${L(`يوصلهم في الإرسال القادم (`, `Due in the next send (`)}<span class="num">${due.length}</span>)</h4>
-    ${table([L("العميل", "Customer"), L("التذكير", "Reminder"), L("آخر زيارة", "Last visit"), L("مرّ", "Elapsed"), L("المتبقي", "Remaining")], due.map((x) => `<tr><td>${who(x)}</td><td>${stepTxt(x.step)}</td><td class="num">${esc(x.base)}</td><td>${L(`<span class="num">${x.days}</span> يوم`, `<span class="num">${x.days}</span> ${Number(x.days) === 1 ? "day" : "days"}`)}</td><td class="num">${x.visits_left}</td></tr>`))}
-    ${stopped.length ? `<h4 style="margin:14px 0 6px">${L(`ما تجاوبوا بعد <span class="num">${st.max_cycles || 3}</span> دورات (`, `No response after <span class="num">${st.max_cycles || 3}</span> cycles (`)}<span class="num">${stopped.length}</span>)</h4>
-    ${table([L("العميل", "Customer"), L("آخر تذكير", "Last reminder"), L("آخر زيارة", "Last visit"), L("المتبقي", "Remaining")], stopped.map((x) => `<tr><td>${who(x)}</td><td class="num">${esc(x.last_sent || "")}</td><td class="num">${esc(x.base)}</td><td class="num">${x.visits_left}</td></tr>`))}` : ""}
-    <h4 style="margin:14px 0 6px">${L(`وصلهم التذكير وما حجزوا بعد`, `Reminded but not booked after`)} <span class="num">${follow}</span> ${L(`أيام (`, `days (`)}<span class="num">${late.length}</span>)</h4>
-    ${table([L("العميل", "Customer"), L("أُرسل", "Sent"), L("الحالة", "Status")], late.map((x) => { const dv = DELIV[x.delivery || x.status] || [x.delivery || x.status, "off"]; return `<tr><td>${who(x)}</td><td class="num">${esc(when(x.sent_at))}</td><td><span class="pill ${dv[1]}">${dv[0]}</span></td></tr>`; }))}
-    <h4 style="margin:14px 0 6px">${L(`آخر التذكيرات المرسلة (`, `Latest reminders sent (`)}<span class="num">${log.length}</span>)</h4>
-    ${table([L("العميل", "Customer"), L("أُرسل", "Sent"), L("الحالة", "Status"), L("حجز؟", "Booked?")], log.map((x) => { const dv = DELIV[x.status === "sent" ? x.delivery || "sent" : x.status] || [x.status, "off"]; return `<tr><td>${who(x)}</td><td><span class="num">${esc(when(x.sent_at))}</span><div class="hint">${stepTxt(x.step)}</div></td><td><span class="pill ${dv[1]}">${dv[0]}</span></td><td>${x.booked ? `<span class="pill">${L(`حجز`, `Booked`)}${x.booked_no ? ` #${x.booked_no}` : ""}</span>` : `<span class="pill off">${L(`لا`, `No`)}</span>`}</td></tr>`; }))}`;
+    <div id="rtList"></div>`;
+  remList(box, LISTS);
   $("#rbSave", d).disabled = false;
 }
 // a product or service the customer bought, recorded on their history: already carried out, or still waiting for a visit time
