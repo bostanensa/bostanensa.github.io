@@ -149,6 +149,13 @@ svg.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .points p{color:#cfe4d2}
 
 /* how booking works: the drip line, one emitter per step */
+.about{padding-block:80px 0}
+.mv{display:grid;gap:16px}
+.mv div{background:var(--sprout);border:1px solid var(--line);border-radius:24px;padding:24px 24px 22px;border-top:4px solid var(--leaf)}
+.mv div+div{border-top-color:var(--water)}
+.mv h3{font-size:23px;margin-bottom:6px}
+.mv p{margin:0;color:var(--mute)}
+@media (min-width:700px){.mv{grid-template-columns:1fr 1fr}}
 .how{padding-block:80px 56px}
 .steps{position:relative;display:grid;gap:0;counter-reset:s}
 .steps::before{content:"";position:absolute;inset-inline-start:15px;top:10px;bottom:40px;width:6px;border-radius:6px;background:var(--leaf)}
@@ -232,6 +239,7 @@ footer .wa{direction:ltr;unicode-bidi:isolate}
     <nav aria-label="أقسام الصفحة">
       <a href="#packages">الباقات</a>
       <a href="#includes">وش تشمل الزيارة</a>
+      <a href="#about">من نحن</a>
       <a href="#how">طريقة الحجز</a>
       <a href="#faq">الأسئلة</a>
     </nav>
@@ -337,6 +345,19 @@ footer .wa{direction:ltr;unicode-bidi:isolate}
         <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><h3>تعرف وين وصل الفريق</h3><p>رسالة واتساب لما يتحرك الفريق، ولما يوصل، ولما يخلص.</p></li>
         <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg><h3>حجزك من جوالك</h3><p>تختار موعدك من واتساب وتدفع أونلاين، بدون اتصالات ولا انتظار.</p></li>
       </ul>
+    </div>
+  </section>
+
+  <section class="about" id="about">
+    <div class="wrap">
+      <div class="head">
+        <h2>من نحن</h2>
+        <p>بستانين شركة بستنة متخصصة في الرياض. نزور حديقتك على موعد ثابت، ونهتم بالثيل والأشجار والري، وتتابع كل شي من واتساب.</p>
+      </div>
+      <div class="mv">
+        <div><h3>مهمتنا</h3><p>حديقة بيتك تبقى مرتبة وصحية، بدون ما تشيل همها.</p></div>
+        <div><h3>هدفنا</h3><p>نكون أول اسم يجي في بال أهل الرياض إذا فكروا في حديقة بيتهم.</p></div>
+      </div>
     </div>
   </section>
 
