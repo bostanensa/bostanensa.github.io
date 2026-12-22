@@ -243,6 +243,20 @@ footer .wa{direction:ltr;unicode-bidi:isolate}
   footer .wrap{grid-template-columns:1fr auto;align-items:end}
 }
 </style>
+<style>
+.offer{background:var(--pine);color:#fff}
+.offer .wrap{display:grid;gap:18px;padding-block:22px 24px}
+.offer ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr}
+.offer li{display:flex;flex-direction:column;gap:4px;padding-inline-end:16px}
+.offer li+li{border-inline-start:2px solid var(--leaf);padding-inline:16px 0}
+.offer b{font:800 54px/1 var(--display);color:#B9E35C}
+.offer .w{font-weight:600;font-size:17px;line-height:1.5}
+.offer small{font-size:14.5px;line-height:1.5;color:#D5E6D3}
+.offer .only{margin:0;justify-self:start;background:#fff;color:var(--pine);font-weight:600;font-size:15.5px;line-height:1.5;padding:5px 16px;border-radius:999px}
+.offer .end{margin:0;font-size:15px;color:#D5E6D3}
+@media (min-width:900px){.offer .wrap{grid-template-columns:1fr auto;align-items:center;column-gap:48px;row-gap:14px;padding-block:20px}.offer .only{grid-column:1}.offer .go{grid-column:2;grid-row:1/span 2}.offer ul{grid-template-columns:auto auto;justify-content:start}.offer li{display:grid;grid-template-columns:auto auto;column-gap:16px;align-items:center;padding-inline-end:32px}.offer li b{grid-row:span 2;font-size:60px}.offer li+li{padding-inline-start:32px}.offer li .w{align-self:end}.offer li small{align-self:start}.offer li:first-child .w{align-self:center;grid-row:span 2}.offer .go{display:grid;gap:8px;text-align:center}}
+@media (max-width:899px){.offer .go{display:grid;gap:10px;text-align:center}}
+</style>
 </head>
 <body>
 
@@ -264,6 +278,13 @@ footer .wa{direction:ltr;unicode-bidi:isolate}
 </header>
 
 <main id="top">
+<section class="offer" id="offer" aria-label="Bostanen offers"><div class="wrap">
+  <p class="only">This offer is for Sedra residents only</p>
+  <ul><li><b>20%</b><span class="w">off your first visit</span></li><li><b>50%</b><span class="w">off your second visit</span><small>For existing and new customers</small></li></ul>
+  <div class="go"><a class="btn btn-light" href="https://wa.me/966551969398?text=Hello%2C%20I%20would%20like%20to%20book%20the%20discount%20offer%20%F0%9F%8C%90">Book this offer</a><p class="end">On all packages, until 15 January</p></div>
+</div></section>
+<script>if(Date.now()>=Date.parse("2027-01-16T00:00:00+03:00"))document.getElementById("offer").remove()</script>
+
   <section class="hero">
     <div class="wrap">
       <div>
