@@ -257,6 +257,41 @@ footer .wa{direction:ltr;unicode-bidi:isolate}
 @media (min-width:900px){.offer .wrap{grid-template-columns:1fr auto;align-items:center;column-gap:48px;row-gap:14px;padding-block:20px}.offer .only{grid-column:1}.offer .go{grid-column:2;grid-row:1/span 2}.offer ul{grid-template-columns:auto auto;justify-content:start}.offer li{display:grid;grid-template-columns:auto auto;column-gap:16px;align-items:center;padding-inline-end:32px}.offer li b{grid-row:span 2;font-size:60px}.offer li+li{padding-inline-start:32px}.offer li .w{align-self:end}.offer li small{align-self:start}.offer li:first-child .w{align-self:center;grid-row:span 2}.offer .go{display:grid;gap:8px;text-align:center}}
 @media (max-width:899px){.offer .go{display:grid;gap:10px;text-align:center}}
 </style>
+<style>
+.hero{padding-block:26px 56px}
+.area{display:inline-flex;align-items:center;gap:8px;margin-bottom:12px;padding:4px 14px 4px 14px;border-radius:999px;background:var(--sprout);color:var(--pine);font-weight:600;font-size:15.5px}
+.area::before{content:"";width:9px;height:13px;background:var(--water);border-radius:50% 50% 50% 50%/60% 60% 40% 40%}
+.hero .lede{margin-bottom:14px}
+.from{display:flex;align-items:baseline;gap:8px;margin-bottom:20px;color:var(--mute);font-weight:600}
+.from b{font:800 40px/1 var(--display);color:var(--pine)}
+.hero .ctas{margin-bottom:18px}
+.offer{background:none;color:inherit;margin-bottom:26px;max-width:520px}
+.offer .wrap{display:grid;grid-template-columns:1fr;gap:10px;padding:16px 18px;margin:0;background:var(--pine);color:#fff;border-radius:20px}
+.offer ul{display:grid;grid-template-columns:1fr 1fr}
+.offer li,.offer li:first-child{display:flex;align-items:flex-start;flex-direction:column;gap:2px;padding-inline-end:12px}
+.offer li+li{padding-inline:12px 0}
+.offer b,.offer li b{font-size:34px}
+.offer li .w,.offer li:first-child .w{font-size:15px;align-self:flex-start}.offer li small{align-self:flex-start}.offer small{font-size:13px}
+.offer .only{font-size:14px;padding:3px 12px}
+.offer .go{grid-column:1;grid-row:auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;text-align:start}
+.offer .end{font-size:13px;line-height:1.5}
+.offer .go .btn{min-height:44px;padding:0 20px;font-size:15px}
+.look{margin-top:18px}
+@media (min-width:960px){.look{flex-direction:row;align-items:center;gap:40px;padding-block:22px}.look .price{margin:0 0 0 auto;margin-inline:auto 0}.look .btn{margin-top:0}}
+.new{padding-block:72px 0}
+.new .card{background:var(--pine);color:#fff;border-radius:28px 88px 28px 88px;padding:40px 26px 34px;display:grid;gap:26px}
+.new h2{color:#fff;font-size:clamp(34px,6vw,50px);margin-bottom:8px}
+.new p{color:#D5E6D3;font-size:17px}
+.new .price{display:flex;align-items:baseline;gap:10px;color:#fff;font-weight:600}
+.new .price b{font:800 64px/1 var(--display);color:#B9E35C}
+.new ul{display:grid;gap:12px}
+.new li{display:flex;align-items:center;gap:14px;font-weight:600;font-size:18px}
+.new li .i{width:46px;height:46px;padding:11px;border-radius:14px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);color:#B9E35C}
+.new .buy{display:grid;gap:16px;align-content:start}
+.new .buy small{font-size:15px;color:#D5E6D3}
+@media (min-width:700px){.tasks li:last-child:nth-child(odd){grid-column:1/-1}}
+@media (min-width:960px){.hero{padding-block:44px 80px}.new .card{grid-template-columns:1.1fr .9fr;gap:56px;align-items:center;padding:56px 60px}}
+</style>
 </head>
 <body>
 
@@ -266,6 +301,7 @@ footer .wa{direction:ltr;unicode-bidi:isolate}
     <nav aria-label="Page sections">
       <a href="#packages">Packages</a>
       <a href="#includes">What’s included</a>
+      <a href="#new-garden">New garden installation</a>
       <a href="#about">About us</a>
       <a href="#how">How to book</a>
       <a href="#faq">FAQs</a>
@@ -278,22 +314,23 @@ footer .wa{direction:ltr;unicode-bidi:isolate}
 </header>
 
 <main id="top">
-<section class="offer" id="offer" aria-label="Bostanen offers"><div class="wrap">
-  <p class="only">This offer is for Sedra residents only</p>
-  <ul><li><b>20%</b><span class="w">off your first visit</span></li><li><b>50%</b><span class="w">off your second visit</span><small>For existing and new customers</small></li></ul>
-  <div class="go"><a class="btn btn-light" href="https://wa.me/966551969398?text=Hello%2C%20I%20would%20like%20to%20book%20the%20discount%20offer%20%F0%9F%8C%90">Book this offer</a><p class="end">On all packages, until 15 January<br>Terms and conditions apply</p></div>
-</div></section>
-<script>if(Date.now()>=Date.parse("2027-01-16T00:00:00+03:00"))document.getElementById("offer").remove()</script>
 
   <section class="hero">
     <div class="wrap">
       <div>
         <h1>Professional garden care for homes in Riyadh</h1>
-        <p class="lede">One visit takes care of your lawn, trees and shrubs, planting beds, feeding and irrigation. Book on WhatsApp in a minute and pay online.</p>
+        <p class="lede">Lawn, trees, planting beds, feeding and irrigation, all in one visit. Book on WhatsApp and pay online.</p>
+        <p class="from">Visits from <b>189</b> SAR</p>
         <div class="ctas">
           <a class="btn btn-main" id="heroCta" href="https://wa.me/966551969398?text=Hello%20%F0%9F%8C%90"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-5A8 8 0 1 1 21 12z"/></svg>Book on WhatsApp</a>
-          <a class="btn btn-ghost" href="#packages">View packages</a>
+          <a class="btn btn-ghost" href="#new-garden">New gardens from SAR 7,000</a>
         </div>
+<section class="offer" id="offer" aria-label="Bostanen offers"><div class="wrap">
+  <p class="only">This offer is for Sedra residents only</p>
+  <ul><li><b>20%</b><span class="w">off your first visit</span></li><li><b>50%</b><span class="w">off your second visit</span><small>For existing and new customers</small></li></ul>
+  <div class="go"><a class="btn btn-light" href="https://wa.me/966551969398?text=Hello%2C%20I%20would%20like%20to%20book%20the%20discount%20offer%20%F0%9F%8C%90">Book this offer</a><p class="end">On gardening visits, until 15 January<br>Terms and conditions apply</p></div>
+</div></section>
+<script>if(Date.now()>=Date.parse("2027-01-16T00:00:00+03:00"))document.getElementById("offer").remove()</script>
         <ul class="assure">
           <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>Saudi supervision on every visit</li>
           <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>Book in English on WhatsApp</li>
@@ -322,7 +359,7 @@ footer .wa{direction:ltr;unicode-bidi:isolate}
           <p class="for">Outer garden only: the planting outside your boundary wall</p>
           <p class="price"><b>189</b><span>SAR per visit</span></p>
           <ul>
-            <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>All six gardening tasks</li>
+            <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Mowing, tree and shrub shaping, bed and pathway tidying, feeding, pest control spray and an irrigation check</li>
             <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Outer garden</li>
           </ul>
           <a class="btn btn-ghost" href="https://wa.me/966551969398?text=Hello%2C%20I%20would%20like%20to%20book%20a%20small%20garden%20visit%20%F0%9F%8C%90">Book a small garden visit</a>
@@ -332,7 +369,7 @@ footer .wa{direction:ltr;unicode-bidi:isolate}
           <p class="for">Inner and outer gardens: inside your boundary wall and the planting outside it</p>
           <p class="price"><b>239</b><span>SAR per visit</span></p>
           <ul>
-            <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>All six gardening tasks</li>
+            <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Mowing, tree and shrub shaping, bed and pathway tidying, feeding, pest control spray and an irrigation check</li>
             <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Inner and outer gardens</li>
           </ul>
           <a class="btn btn-light" href="https://wa.me/966551969398?text=Hello%2C%20I%20would%20like%20to%20book%20a%20large%20garden%20visit%20%F0%9F%8C%90">Book a large garden visit</a>
@@ -347,7 +384,23 @@ footer .wa{direction:ltr;unicode-bidi:isolate}
           <a class="btn btn-ghost" href="https://wa.me/966551969398?text=Hello%2C%20I%20would%20like%20to%20book%20an%20irrigation%20line%20%F0%9F%8C%90">Book an irrigation line</a>
         </article>
       </div>
+      <article class="plan look">
+        <div><h3>Inspection visit</h3><p class="for">We visit and inspect your garden</p></div>
+        <p class="price"><b>79</b><span>SAR per visit</span></p>
+        <a class="btn btn-ghost" href="https://wa.me/966551969398?text=Hello%2C%20I%20would%20like%20to%20book%20an%20inspection%20visit%20%F0%9F%8C%90">Book an inspection visit</a>
+      </article>
       <p class="plans-note">Tap a package and WhatsApp shows you our nearest available times, then sends your payment link straight away.</p>
+    </div>
+  </section>
+
+  <section class="new" id="new-garden">
+    <div class="wrap">
+      <div class="card">
+        <div><h2>New garden installation</h2><p style="margin-bottom:22px">From a bare plot to a fully planted garden.</p>
+        <ul><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h18M5 17h.01M10 16.5h.01M15 17.5h.01M19 16.5h.01M7.5 20.5h.01M12.5 20.5h.01M17 20.5h.01"/><path d="M12 13V7M12 9c0-2.500 1.800-4 4.500-4 0 2.700-1.800 4-4.500 4zM12 10.500c0-2-1.500-3.300-3.800-3.300 0 2.200 1.500 3.300 3.800 3.300z"/></svg>Soil</li><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.500 2M9.500 2.500h5"/></svg>Irrigation timer</li><li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-9"/><path d="M12 14c0-4 2.800-7 8-7 0 4.500-3 7-8 7z"/><path d="M12 12c0-3.500-2.500-6-7.500-6 0 4 2.700 6 7.500 6z"/><path d="M7 21h10"/></svg>Complete planting</li></ul></div>
+        <div class="buy"><p class="price">From <b>7,000</b> SAR</p>
+        <a class="btn btn-light" href="https://wa.me/966551969398?text=Hello%2C%20I%20would%20like%20to%20ask%20about%20a%20new%20garden%20installation%20%F0%9F%8C%90">Ask about a new garden</a><small>Custom requests cost extra.</small></div>
+      </div>
     </div>
   </section>
 
@@ -355,7 +408,7 @@ footer .wa{direction:ltr;unicode-bidi:isolate}
     <div class="wrap">
       <div class="head">
         <h2>What every gardening visit includes</h2>
-        <p>The same six tasks on every visit, whichever package you choose.</p>
+        <p>The same seven tasks on every visit, whichever package you choose.</p>
       </div>
       <ul class="tasks">
         <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18"/><path d="M5 20c.6-3.4.4-7-.8-10.5M9 20c0-4.3.9-8 3-11M15 20c0-3.7-.8-7.2-2.6-10M19.5 20c-.8-3.6-.4-7.4 1.2-11"/></svg>Lawn mowing and edging</li>
@@ -364,6 +417,7 @@ footer .wa{direction:ltr;unicode-bidi:isolate}
         <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8h10l2 12H5L7 8z"/><path d="M9 8V5.5h6V8"/><path d="M12 12c1.5 1.6 2 2.6 2 3.4a2 2 0 0 1-4 0c0-.8.5-1.8 2-3.4z"/></svg>Feeding with the right fertiliser and supplements</li>
         <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18"/><path d="M8 8v3M16 8v3"/><path d="M8 14c-1 1.3-1.6 2.2-1.6 3a1.6 1.6 0 0 0 3.2 0c0-.8-.6-1.7-1.6-3zM16 14c-1 1.3-1.6 2.2-1.6 3a1.6 1.6 0 0 0 3.2 0c0-.8-.6-1.7-1.6-3z"/></svg>Irrigation check and adjustment</li>
         <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11h6v10H8z"/><path d="M9.5 11V8h3v3"/><path d="M12.5 8H15l1-2"/><path d="M18 4.5h.01M20 6.5h.01M18 8.5h.01"/></svg>Pest control spray</li>
+        <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21c0-4 5-5 5-9s-4-4-4-9M16 21c0-4 4-5 4-9s-4-4-4-9"/></svg>Garden pathway tidying</li>
       </ul>
     </div>
   </section>
@@ -442,7 +496,7 @@ footer .wa{direction:ltr;unicode-bidi:isolate}
         <details><summary>Can I change my appointment?</summary><p>Yes. Send “reschedule” on WhatsApp to see the nearest available slots and move your visit with one tap. To check your booking at any time, send “my appointment”.</p></details>
         <details><summary>How do I pay?</summary><p>Online, through the payment link we send on WhatsApp as soon as you choose a time. There is nothing to pay on the day.</p></details>
         <details><summary>Where have you worked?</summary><p>We have worked across Riyadh, in neighbourhoods such as Al Narjis, Al Aqiq and Sedra, and we partner with leading companies in the garden sector.</p></details>
-        <details><summary>What is the difference between the small and large garden packages?</summary><p>The small garden package covers your outer garden only: the planting outside your boundary wall. The large garden package covers both your inner garden, inside the boundary wall, and the planting outside it. Both include the same six tasks.</p></details>
+        <details><summary>What is the difference between the small and large garden packages?</summary><p>The small garden package covers your outer garden only: the planting outside your boundary wall. The large garden package covers both your inner garden, inside the boundary wall, and the planting outside it. Both include the same seven tasks.</p></details>
         <details><summary>What do you need from me before the visit?</summary><p>Your short National Address (for example, RAKA1234) and your location pin on Google Maps, sent in the same WhatsApp chat. If you have booked with us before, we simply ask you to confirm your saved address.</p></details>
         <details><summary>How will I know the team is on its way?</summary><p>We message you on WhatsApp when the team sets off, with an estimated arrival time, again when it arrives, and once more when it has finished.</p></details>
         <details><summary>I would like to speak to someone</summary><p>Send “supervisor” on WhatsApp, or tap “Speak to us” in our welcome message. Your message goes straight to our supervisor, and the reply reaches you in English.</p></details>
